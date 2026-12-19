@@ -22,8 +22,8 @@ No Jellyfin plugin, no changes to your existing libraries, zero third-party npm 
 
 ## How it works
 
-1. Radarr/Sonarr hand a release to qBittorrent with *sequential download* and *first/last piece
-   first* (Headstart turns these on if they are off).
+1. Radarr/Sonarr hand a release to qBittorrent. Headstart switches on *sequential download* and
+   *download first and last pieces first* for that torrent (see Requirements).
 2. Every few seconds Headstart reads each download's piece map and speed. For each video file it
    checks: the beginning and the end (index) of the file are present, at least `minBufferMB` is
    downloaded, and `remaining bytes / average speed <= runtime x safetyFactor`, i.e. the download
@@ -49,6 +49,14 @@ reachable, normally your home network.
 - Node.js 20+ (or Docker)
 - qBittorrent (WebUI enabled). Other clients: the adapter interface is small; Transmission is the
   likely next one.
+  - No download-order setup needed: early playback depends on *sequential download* and *download
+    first and last pieces first*, and Headstart turns both on by itself for every unfinished
+    torrent in the categories of your Radarr/Sonarr instances (it logs when it does). Other
+    torrents are not touched. To have them on from the very first second, you can also tick
+    *Sequential Order* and *First and Last First* in the qBittorrent download client settings of
+    Radarr/Sonarr.
+  - Sequential downloading can be a little slower on torrents with few peers, because it asks for
+    pieces in order instead of the rarest first.
 - Radarr and/or Sonarr (v3 API). Tested with Radarr 7 and Sonarr 4.
 - Jellyfin. Tested with 12.4; older versions that have the same API (10.9+) should work but are untested.
 
