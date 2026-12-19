@@ -64,7 +64,7 @@ function fakes({ fileSizeMB = 2000, runtime = 120, kind = 'movie', files } = {})
 }
 
 async function setup(f, arr, { single = false } = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'headstart-engine-'));
+  const dir = await mkdtemp(join(tmpdir(), 'headstarr-engine-'));
   const cfg = {
     stateFile: join(dir, 'state.json'),
     server: { publicBaseUrl: 'http://10.0.0.5:8097' },
@@ -265,7 +265,7 @@ test("finished season pack imported early is taken off Sonarr's queue, and only 
   const media = (over = {}) => ({ kind: 'episode', series: { title: 'Show' }, queueIds: [11, 12], trackedState: 'importBlocked',
     statusMessages: ['Episode file already imported at 1/1/2026', 'Episode file already imported at 1/1/2026'], ...over });
 
-  assert.equal(await engine.finishPack(arr, t, media()), false, 'nothing imported early by Headstart');
+  assert.equal(await engine.finishPack(arr, t, media()), false, 'nothing imported early by Headstarr');
   engine.state.earlyImported['abc123:0'] = new Date().toISOString();
   assert.equal(await engine.finishPack(arr, { ...t, complete: false }, media()), false, 'still downloading');
   assert.equal(await engine.finishPack(arr, t, media({ trackedState: 'importPending' })), false, 'Sonarr not blocked');

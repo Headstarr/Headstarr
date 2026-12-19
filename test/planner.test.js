@@ -73,7 +73,7 @@ test('range header parsing', () => {
 });
 
 test('placeholder paths carry provider ids', () => {
-  // Placeholders live on Headstart's own machine, so paths use this platform's separator.
+  // Placeholders live on Headstarr's own machine, so paths use this platform's separator.
   const moviesDir = join('hs', 'movies');
   const tvDir = join('hs', 'tv');
   const cfg = { placeholders: { moviesDir, tvDir } };

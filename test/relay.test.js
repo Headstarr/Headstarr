@@ -12,7 +12,7 @@ const SIZE = 3 * 1024 * 1024 + 12345;
 
 // Simulates a pre-allocated file (zeros) that gets filled piece by piece, in order.
 async function fakeDownload() {
-  const dir = await mkdtemp(join(tmpdir(), 'headstart-test-'));
+  const dir = await mkdtemp(join(tmpdir(), 'headstarr-test-'));
   const path = join(dir, 'movie.mkv');
   await writeFile(path, Buffer.alloc(SIZE)); // pre-allocated, all zeros
   const real = Buffer.alloc(SIZE);

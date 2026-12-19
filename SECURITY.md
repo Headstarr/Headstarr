@@ -1,6 +1,6 @@
 # Security
 
-Headstart is meant to run on a home network, next to your media server. Please do not expose its
+Headstarr is meant to run on a home network, next to your media server. Please do not expose its
 port to the internet.
 
 ## Reporting a problem

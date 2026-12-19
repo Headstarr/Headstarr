@@ -17,7 +17,7 @@ export function statusAccess(req, { mode = 'on', password = '' } = {}) {
   // Compare fixed-length digests so the check takes the same time whatever was typed.
   const h = (s) => createHash('sha256').update(s).digest();
   if (m && timingSafeEqual(h(given), h(password))) return null;
-  return [401, 'password required', { 'WWW-Authenticate': 'Basic realm="Headstart", charset="UTF-8"' }];
+  return [401, 'password required', { 'WWW-Authenticate': 'Basic realm="Headstarr", charset="UTF-8"' }];
 }
 
 const MIME = {

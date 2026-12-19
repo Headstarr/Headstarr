@@ -1,7 +1,7 @@
 import { request } from '../http.js';
 import { mapPath } from '../paths.js';
 
-/** Radarr / Sonarr v3 API: only the calls Headstart needs. */
+/** Radarr / Sonarr v3 API: only the calls Headstarr needs. */
 export class ArrClient {
   constructor({ name, type, url, apiKey, category, pathMappings = [] }) {
     this.name = name ?? type;
@@ -9,7 +9,7 @@ export class ArrClient {
     this.base = url.replace(/\/+$/, '') + '/api/v3';
     this.apiKey = apiKey;
     this.category = category;
-    // Headstart's paths -> the same folders as this Radarr/Sonarr sees them.
+    // Headstarr's paths -> the same folders as this Radarr/Sonarr sees them.
     this.pathMappings = pathMappings;
     this.parseCache = new Map();
   }
@@ -105,7 +105,7 @@ export class ArrClient {
   }
 
   /**
-   * Sonarr: import one finished file from a still-downloading pack (paths as Headstart sees them).
+   * Sonarr: import one finished file from a still-downloading pack (paths as Headstarr sees them).
    * The download id is deliberately NOT sent: Sonarr only fills in a download's import details once
    * the whole torrent has finished, and both the manual-import lookup and the import command fail
    * with a NullReferenceException (HTTP 500) when given the id of a download still in progress.

@@ -1,20 +1,20 @@
-# Example: Headstart next to an existing Docker media stack.
+# Example: Headstarr next to an existing Docker media stack.
 # Adjust the volumes to YOUR layout - see "Paths in Docker" in the README.
 services:
-  headstart:
+  headstarr:
     build: .            # or an image you built/pulled
-    container_name: headstart
+    container_name: headstarr
     restart: unless-stopped
     user: "1000:1000"   # same user as your other containers, so it can write the placeholder folder
     ports:
       - "8097:8097"     # relay + status page; keep it on your home network only
     volumes:
-      - ./headstart-config:/config   # headstart.config.json (+ state file)
+      - ./headstarr-config:/config   # headstarr.config.json (+ state file)
       # Downloads: mount the SAME host folder your qBittorrent container uses.
-      # If qBittorrent sees it as /downloads and Headstart as /data/downloads, add
+      # If qBittorrent sees it as /downloads and Headstarr as /data/downloads, add
       #   "downloadClient": { "pathMappings": [{ "from": "/downloads", "to": "/data/downloads" }] }
       - /srv/media/downloads:/data/downloads:ro
-      # Placeholder folder: Headstart writes here, Jellyfin reads it as a library.
-      # If Jellyfin mounts it elsewhere (e.g. /media/headstart), add
-      #   "jellyfin": { "pathMappings": [{ "from": "/data/headstart", "to": "/media/headstart" }] }
-      - /srv/media/headstart:/data/headstart
+      # Placeholder folder: Headstarr writes here, Jellyfin reads it as a library.
+      # If Jellyfin mounts it elsewhere (e.g. /media/headstarr), add
+      #   "jellyfin": { "pathMappings": [{ "from": "/data/headstarr", "to": "/media/headstarr" }] }
+      - /srv/media/headstarr:/data/headstarr

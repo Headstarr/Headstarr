@@ -1,5 +1,7 @@
 node_modules/
+headstarr.config.json
 headstart.config.json
+headstarr-state.json*
 headstart-state.json*
 state.json
 data/

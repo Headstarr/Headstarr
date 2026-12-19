@@ -10,7 +10,7 @@ const ms = pi.MediaSources[0];
 console.log(`source: ${ms.Protocol} ${ms.Path} directPlay=${ms.SupportsDirectPlay}`);
 const startTicks = Math.round(Number(startMin) * 60 * 1e7);
 const q = new URLSearchParams({
-  MediaSourceId: ms.Id, PlaySessionId: pi.PlaySessionId, DeviceId: 'headstart-check', VideoCodec: 'h264', AudioCodec: 'aac',
+  MediaSourceId: ms.Id, PlaySessionId: pi.PlaySessionId, DeviceId: 'headstarr-check', VideoCodec: 'h264', AudioCodec: 'aac',
   AudioStreamIndex: '1', VideoBitrate: '8000000', AudioBitrate: '192000', MaxHeight: '1080', SegmentContainer: 'ts',
   TranscodingMaxAudioChannels: '2', StartTimeTicks: String(startTicks),
 });
@@ -31,4 +31,4 @@ for (let i = first; i < first + Number(nSegs) && i < segs.length; i++) {
   if (r.ok && b.byteLength > 10000) ok++;
 }
 console.log(`ok ${ok}/${nSegs}, total ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-await fetch(`${base}/Videos/ActiveEncodings?DeviceId=headstart-check&PlaySessionId=${pi.PlaySessionId}`, { method: 'DELETE', headers: H }).catch(() => {});
+await fetch(`${base}/Videos/ActiveEncodings?DeviceId=headstarr-check&PlaySessionId=${pi.PlaySessionId}`, { method: 'DELETE', headers: H }).catch(() => {});

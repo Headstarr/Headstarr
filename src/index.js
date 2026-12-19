@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadConfig } from './config.js';
 import { log, setLevel } from './log.js';
@@ -11,9 +11,9 @@ import { createRelay } from './relay.js';
 
 const cfg = loadConfig(process.argv[2]);
 setLevel(cfg.logLevel);
-log.info(`Headstart starting (config ${cfg._file})`);
+log.info(`Headstarr starting (config ${cfg._file})`);
 
-const KEEP_NOTE = 'Headstart puts placeholders for downloads in progress here.\r\n'
+const KEEP_NOTE = 'Headstarr puts placeholders for downloads in progress here.\r\n'
   + 'Keep this file: Jellyfin ignores a library folder that is empty when it scans.\r\n';
 
 for (const d of [cfg.placeholders.dir, cfg.placeholders.moviesDir, cfg.placeholders.tvDir]) {
@@ -22,8 +22,10 @@ for (const d of [cfg.placeholders.dir, cfg.placeholders.moviesDir, cfg.placehold
   // Jellyfin skips a library folder that is empty during a scan and then never watches or
   // rescans it, so placeholders would not show up. A small note keeps the folder non-empty;
   // Jellyfin does not list .txt files in a movie library.
-  await writeFile(join(d, 'headstart.txt'), KEEP_NOTE, { flag: 'wx' }).catch((err) => {
-    if (err.code !== 'EEXIST') log.warn(`could not write ${join(d, 'headstart.txt')}`, err);
+  // Installs from before the rename have the note as headstart.txt: rename it rather than keep two.
+  await rename(join(d, 'headstart.txt'), join(d, 'headstarr.txt')).catch(() => {});
+  await writeFile(join(d, 'headstarr.txt'), KEEP_NOTE, { flag: 'wx' }).catch((err) => {
+    if (err.code !== 'EEXIST') log.warn(`could not write ${join(d, 'headstarr.txt')}`, err);
   });
 }
 

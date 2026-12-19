@@ -1,4 +1,4 @@
-// Demo only: pretends to be qBittorrent + Radarr so Headstart can be shown (and filmed) without a
+// Demo only: pretends to be qBittorrent + Radarr so Headstarr can be shown (and filmed) without a
 // real download. It "downloads" a file that is already on disk by reporting its pieces as arriving
 // in order at a speed you control, then "imports" it into a movies folder (hardlink) like Radarr.
 //

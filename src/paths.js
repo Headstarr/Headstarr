@@ -1,6 +1,6 @@
 /**
  * Path mappings, for setups where programs see the same folder under different paths
- * (typically Docker: qBittorrent writes to /downloads, Headstart sees it as /data/downloads).
+ * (typically Docker: qBittorrent writes to /downloads, Headstarr sees it as /data/downloads).
  * Same idea as Radarr/Sonarr "Remote Path Mappings".
  *
  * A mapping is { from, to }. The longest `from` that is a whole-folder prefix of the path wins;

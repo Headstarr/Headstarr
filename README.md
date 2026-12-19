@@ -1,12 +1,15 @@
 <img src="assets/icon.svg" width="64" alt="">
 
-# Headstart
+# Headstarr
 
 **Start watching in Jellyfin while the download is still running.**
 
-![Headstart demo: a film becomes playable in Jellyfin's Downloading library at 26%, plays while downloading, then moves to Movies with the watch position kept](docs/demo.gif)
+*Formerly Headstart (until 0.3.0). Existing installs keep working as they are; see the
+[changelog](CHANGELOG.md).*
 
-Headstart sits next to Radarr, Sonarr, qBittorrent and Jellyfin. When a requested movie or episode
+![Headstarr demo: a film becomes playable in Jellyfin's Downloading library at 26%, plays while downloading, then moves to Movies with the watch position kept](docs/demo.gif)
+
+Headstarr sits next to Radarr, Sonarr, qBittorrent and Jellyfin. When a requested movie or episode
 has downloaded far enough that the rest will arrive before you get there, it appears in a
 *Downloading* library in Jellyfin and every Jellyfin app (web, desktop, Android TV, Streamyfin...);
 its name shows how many items it holds, e.g. *Downloading (2)*. Press play.
@@ -14,7 +17,7 @@ When the download finishes and Radarr/Sonarr import it, the early entry is swapp
 one and your watch position carries over.
 
 For season packs, each finished episode is imported into your library right away instead of
-waiting for the whole season. When the pack finishes, Headstart takes it off Sonarr's queue (Sonarr
+waiting for the whole season. When the pack finishes, Headstarr takes it off Sonarr's queue (Sonarr
 cannot link the early imports to the download and would otherwise show a permanent warning); the
 torrent keeps seeding, so use your download client's seeding limits to remove it afterwards.
 
@@ -22,19 +25,19 @@ No Jellyfin plugin, no changes to your existing libraries, zero third-party npm 
 
 ## How it works
 
-1. Radarr/Sonarr hand a release to qBittorrent. Headstart switches on *sequential download* and
+1. Radarr/Sonarr hand a release to qBittorrent. Headstarr switches on *sequential download* and
    *download first and last pieces first* for that torrent (see Requirements).
-2. Every few seconds Headstart reads each download's piece map and speed. For each video file it
+2. Every few seconds Headstarr reads each download's piece map and speed. For each video file it
    checks: the beginning and the end (index) of the file are present, at least `minBufferMB` is
    downloaded, and `remaining bytes / average speed <= runtime x safetyFactor`, i.e. the download
    will stay ahead of someone watching from the start.
 3. When that holds, it writes a small `.strm` file into a placeholder folder (named with the
-   TMDb/TVDb id so Jellyfin matches it instantly) pointing at Headstart's relay.
+   TMDb/TVDb id so Jellyfin matches it instantly) pointing at Headstarr's relay.
 4. The relay serves the file over HTTP **only from pieces that are really downloaded**. Torrent
    clients pre-allocate files, so the not-yet-downloaded parts are zeros on disk; reading the file
    directly would feed garbage to the player. If playback catches up with the download, the relay
    just waits, and the player buffers instead of failing.
-5. When the arr reports the file as imported, Headstart copies each user's resume position from
+5. When the arr reports the file as imported, Headstarr copies each user's resume position from
    the early entry to the real library item and removes the placeholder. If the request is
    cancelled (the movie/episode is deleted from Radarr/Sonarr), the early entry is removed; the
    download itself is left alone.
@@ -50,7 +53,7 @@ reachable, normally your home network.
 - qBittorrent (WebUI enabled). Other clients: the adapter interface is small; Transmission is the
   likely next one.
   - No download-order setup needed: early playback depends on *sequential download* and *download
-    first and last pieces first*, and Headstart turns both on by itself for every unfinished
+    first and last pieces first*, and Headstarr turns both on by itself for every unfinished
     torrent in the categories of your Radarr/Sonarr instances (it logs when it does). Other
     torrents are not touched. To have them on from the very first second, you can also tick
     *Sequential Order* and *First and Last First* in the qBittorrent download client settings of
@@ -62,14 +65,14 @@ reachable, normally your home network.
 
 ## Setup
 
-1. Copy `headstart.config.example.json` to `headstart.config.json` and fill it in:
+1. Copy `headstarr.config.example.json` to `headstarr.config.json` and fill it in:
    - `downloadClient`: qBittorrent URL, username, password.
    - `arrs`: one entry per Radarr/Sonarr instance with its API key and the qBittorrent
      **category** it uses.
    - `jellyfin.apiKey`: create one in Jellyfin > Dashboard > API Keys.
-   - `placeholders.dir`: an empty folder Headstart can write and Jellyfin can read. Headstart creates
+   - `placeholders.dir`: an empty folder Headstarr can write and Jellyfin can read. Headstarr creates
      the Jellyfin library for it (*Downloading*, set by `jellyfin.libraryName`) and keeps a small
-     `headstart.txt` in it (Jellyfin ignores library folders that are empty when it scans).
+     `headstarr.txt` in it (Jellyfin ignores library folders that are empty when it scans).
      Movies and episodes share it; episodes are described by an .nfo and the series poster.
      (Alternatively `moviesDir` + `tvDir` for two libraries you create yourself.)
    - `server.publicBaseUrl`: the LAN address of this machine, e.g. `http://192.168.1.10:8097`.
@@ -82,57 +85,57 @@ Status page: `http://<host>:8097/` shows each download and when it becomes playa
 
 ## Running
 
-**Docker** (most media stacks): see `docker-compose.example.yml`. Put `headstart.config.json` in
+**Docker** (most media stacks): see `docker-compose.example.yml`. Put `headstarr.config.json` in
 the mounted `/config` folder; the state file is kept next to it.
 
 ```sh
 docker compose up -d --build
 ```
 
-**Linux (systemd)**: `/etc/systemd/system/headstart.service`
+**Linux (systemd)**: `/etc/systemd/system/headstarr.service`
 
 ```ini
 [Unit]
-Description=Headstart
+Description=Headstarr
 After=network-online.target
 
 [Service]
 User=media
-WorkingDirectory=/opt/headstart
-ExecStart=/usr/bin/node src/index.js /etc/headstart/headstart.config.json
+WorkingDirectory=/opt/headstarr
+ExecStart=/usr/bin/node src/index.js /etc/headstarr/headstarr.config.json
 Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-**Windows**: run `node src\index.js C:\path\headstart.config.json`, or install it as a service with
+**Windows**: run `node src\index.js C:\path\headstarr.config.json`, or install it as a service with
 a service wrapper such as NSSM (application `node.exe`, arguments `src\index.js <config path>`,
-start directory = the Headstart folder).
+start directory = the Headstarr folder).
 
 ## Paths in Docker
 
-Headstart opens the downloading files itself and tells Jellyfin and Sonarr about files and folders.
+Headstarr opens the downloading files itself and tells Jellyfin and Sonarr about files and folders.
 When the programs see the same folder under different paths, add path mappings (the same idea as
 Radarr/Sonarr *Remote Path Mappings*). Each mapping is `{ "from": ..., "to": ... }`; the longest
 matching `from` wins.
 
 | setting | from | to |
 |---|---|---|
-| `downloadClient.pathMappings` | path as **qBittorrent** reports it | same folder as **Headstart** sees it |
-| `jellyfin.pathMappings` | path as **Headstart** sees it | same folder as **Jellyfin** sees it |
-| `arrs[].pathMappings` | path as **Headstart** sees it | same folder as **that Radarr/Sonarr** sees it |
+| `downloadClient.pathMappings` | path as **qBittorrent** reports it | same folder as **Headstarr** sees it |
+| `jellyfin.pathMappings` | path as **Headstarr** sees it | same folder as **Jellyfin** sees it |
+| `arrs[].pathMappings` | path as **Headstarr** sees it | same folder as **that Radarr/Sonarr** sees it |
 
-Example: qBittorrent saves to `/downloads`, Headstart mounts that as `/data/downloads`, and Jellyfin
-mounts Headstart's placeholder folder `/data/headstart` as `/media/headstart`:
+Example: qBittorrent saves to `/downloads`, Headstarr mounts that as `/data/downloads`, and Jellyfin
+mounts Headstarr's placeholder folder `/data/headstarr` as `/media/headstarr`:
 
 ```json
 "downloadClient": { "pathMappings": [{ "from": "/downloads", "to": "/data/downloads" }] },
-"jellyfin":       { "pathMappings": [{ "from": "/data/headstart", "to": "/media/headstart" }] }
+"jellyfin":       { "pathMappings": [{ "from": "/data/headstarr", "to": "/media/headstarr" }] }
 ```
 
 If every container uses the same paths for the same folders (the common "/data" layout), no
-mappings are needed. Headstart logs a hint when qBittorrent's save folder does not exist from its
+mappings are needed. Headstarr logs a hint when qBittorrent's save folder does not exist from its
 point of view.
 
 ## Security
@@ -145,7 +148,7 @@ point of view.
   `"off"`; `server.statusPassword` adds a password prompt (any user name). Playback links never
   need the password, because players cannot type one.
 - The config file holds your qBittorrent password and API keys: keep it readable only by the user
-  Headstart runs as.
+  Headstarr runs as.
 - Report security problems privately (see `SECURITY.md`).
 
 ## Configuration reference
@@ -157,7 +160,7 @@ point of view.
 | `policy.speedWindowSeconds` | 120 | Speed averaging window. |
 | `policy.earlyImportPacks` | true | Import finished episodes from season packs immediately (Sonarr). |
 | `pollSeconds` | 10 | How often downloads are checked. |
-| `stateFile` | `./headstart-state.json` | Relative to the config file's folder. |
+| `stateFile` | `./headstarr-state.json` | Relative to the config file's folder. |
 | `server.statusPage` | `on` | `on`, `localhost` or `off`. |
 | `server.statusPassword` | (none) | Password for the status page. |
 | `jellyfin.showCountInName` | true | Show the number of items in the library name, e.g. *Downloading (2)*. |
@@ -171,7 +174,7 @@ point of view.
 - **It appears but will not play**: the device cannot reach `server.publicBaseUrl` (firewall,
   wrong address, or you are away from home).
 - **The library name shows an old count**: Jellyfin occasionally keeps an old copy of the name on
-  home screens; Headstart notes it on the status page. Restarting Jellyfin fixes it, or set
+  home screens; Headstarr notes it on the status page. Restarting Jellyfin fixes it, or set
   `jellyfin.showCountInName` to `false`.
 - **"save folder does not exist"** in the log: add `downloadClient.pathMappings`.
 
@@ -189,7 +192,7 @@ than a small fix, please open an issue first.
 
 ## Legal
 
-Headstart contains no indexers, sources or content. It plays files your own download client is
+Headstarr contains no indexers, sources or content. It plays files your own download client is
 already fetching. Use it only for content you have the right to download.
 
 ## License

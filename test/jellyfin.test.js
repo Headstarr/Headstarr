@@ -13,7 +13,7 @@ function client(routes, posts = []) {
   return jf;
 }
 
-const PH = 'D:\\media\\headstart\\downloading';
+const PH = 'D:\\media\\headstarr\\downloading';
 
 // Jellyfin 12 ignores AnyProviderIdEquals and returns every movie; the client must match the id itself.
 test('movieByTmdb matches the TMDb id itself and skips the placeholder folder', async () => {

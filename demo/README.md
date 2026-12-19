@@ -9,7 +9,7 @@
    `POST /demo/speed?mbps=N`, `/demo/jump?mb=N`, `/demo/pause`, `/demo/reset`.
    When the "download" completes it hardlinks the file into the Movies folder like Radarr and asks
    Jellyfin to rescan.
-4. Headstart itself, unchanged, with a config pointing `downloadClient` and `arrs[0]` at the fake
+4. Headstarr itself, unchanged, with a config pointing `downloadClient` and `arrs[0]` at the fake
    (any username/password/API key), and `jellyfin` at the throwaway server.
 5. Screenshots of the status page and Jellyfin web at each step, joined with ffmpeg
    (`palettegen` + `paletteuse`, 10 fps, 960 px wide).

@@ -32,8 +32,8 @@ test('checkMappings reports bad entries', () => {
   assert.equal(checkMappings([{ from: '/a' }, { to: '/b' }], 'x').length, 2);
 });
 
-test('qBittorrent: file paths are translated to where Headstart sees them', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'headstart-paths-'));
+test('qBittorrent: file paths are translated to where Headstarr sees them', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'headstarr-paths-'));
   await mkdir(join(dir, 'movies', 'A (2020)'), { recursive: true });
   await writeFile(join(dir, 'movies', 'A (2020)', 'a.mkv.!qB'), 'x');
   const qb = new QbittorrentClient({ url: 'http://qb', username: '', password: '', pathMappings: [{ from: '/downloads', to: dir }] });
@@ -46,24 +46,24 @@ test('qBittorrent: file paths are translated to where Headstart sees them', asyn
 
 test('Jellyfin: library lookup, notifications and placeholder matching use Jellyfin\'s own paths', async () => {
   const posts = [];
-  const jf = new JellyfinClient({ url: 'http://jf', apiKey: 'k', pathMappings: [{ from: '/srv/headstart', to: '/media/headstart' }] });
+  const jf = new JellyfinClient({ url: 'http://jf', apiKey: 'k', pathMappings: [{ from: '/srv/headstarr', to: '/media/headstarr' }] });
   jf.call = async (path, opts = {}) => {
     if (opts.method === 'POST') { posts.push([path, opts.body]); return null; }
     if (path.startsWith('/Library/VirtualFolders')) return [
-      { ItemId: 'other', Name: 'Movies', Locations: ['/media/headstart-old'] },
-      { ItemId: 'lib1', Name: 'Downloading', Locations: ['/media/headstart/downloading'] },
+      { ItemId: 'other', Name: 'Movies', Locations: ['/media/headstarr-old'] },
+      { ItemId: 'lib1', Name: 'Downloading', Locations: ['/media/headstarr/downloading'] },
     ];
     if (path.startsWith('/Items?')) return { Items: [
-      { Id: 'ph', Path: '/media/headstart/downloading/A (2020)/A (2020).strm', ProviderIds: { Tmdb: '1' } },
+      { Id: 'ph', Path: '/media/headstarr/downloading/A (2020)/A (2020).strm', ProviderIds: { Tmdb: '1' } },
       { Id: 'real', Path: '/media/movies/A (2020)/a.mkv', ProviderIds: { Tmdb: '1' } },
     ] };
     return null;
   };
-  assert.equal((await jf.libraryFor('/srv/headstart/downloading')).id, 'lib1');
-  await jf.notifyPaths(['/srv/headstart/downloading/A (2020)'], 'Created');
-  assert.equal(posts[0][1].Updates[0].Path, '/media/headstart/downloading/A (2020)');
-  assert.equal((await jf.itemByPath('/srv/headstart/downloading/A (2020)/A (2020).strm')).Id, 'ph');
-  assert.deepEqual((await jf.movieByTmdb(1, '/srv/headstart/downloading')).map((i) => i.Id), ['real']);
+  assert.equal((await jf.libraryFor('/srv/headstarr/downloading')).id, 'lib1');
+  await jf.notifyPaths(['/srv/headstarr/downloading/A (2020)'], 'Created');
+  assert.equal(posts[0][1].Updates[0].Path, '/media/headstarr/downloading/A (2020)');
+  assert.equal((await jf.itemByPath('/srv/headstarr/downloading/A (2020)/A (2020).strm')).Id, 'ph');
+  assert.deepEqual((await jf.movieByTmdb(1, '/srv/headstarr/downloading')).map((i) => i.Id), ['real']);
 });
 
 test('Sonarr early import is given Sonarr\'s own path', async () => {

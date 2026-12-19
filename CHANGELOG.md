@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Renamed from Headstart to **Headstarr**, to match the *arr apps it works with. Existing installs
+  keep working without changes: `headstart.config.json`, `headstart-state.json` and the
+  `HEADSTART_CONFIG` variable are still found when no file or variable with the new name exists,
+  so playback links stay valid, and the `headstart.txt` note in the placeholder folder is renamed.
+
 ## 0.2.1
 
 - Season packs: early import works with Sonarr 4 (it rejected the download id of an unfinished download with HTTP 500).

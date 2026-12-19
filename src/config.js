@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { checkMappings } from './paths.js';
 
 const DEFAULTS = {
   logLevel: 'info',
   pollSeconds: 10,
   // Relative paths are relative to the config file's folder.
-  stateFile: './headstart-state.json',
+  stateFile: './headstarr-state.json',
   server: {
     bind: '0.0.0.0',
     port: 8097,
@@ -17,13 +17,13 @@ const DEFAULTS = {
     // Optional password for the status page (browser asks; any user name). Playback links never need it.
     statusPassword: '',
   },
-  // pathMappings: [{ from: <path as qBittorrent reports it>, to: <same folder as Headstart sees it> }]
+  // pathMappings: [{ from: <path as qBittorrent reports it>, to: <same folder as Headstarr sees it> }]
   downloadClient: { type: 'qbittorrent', url: 'http://127.0.0.1:8080', username: '', password: '', manageOrdering: true, pathMappings: [] },
-  // Each arr may have pathMappings: [{ from: <Headstart path>, to: <same folder as that arr sees it> }]
+  // Each arr may have pathMappings: [{ from: <Headstarr path>, to: <same folder as that arr sees it> }]
   arrs: [],
   // libraryName: when set (single-library mode), the library is named "<libraryName>" or, with
   // showCountInName, "<libraryName> (<count>)".
-  // pathMappings: [{ from: <Headstart path>, to: <same folder as Jellyfin sees it> }]
+  // pathMappings: [{ from: <Headstarr path>, to: <same folder as Jellyfin sees it> }]
   jellyfin: { url: 'http://127.0.0.1:8096', apiKey: '', notifyScan: true, libraryName: '', showCountInName: true, pathMappings: [] },
   // dir: one folder for everything (one Jellyfin *movies* library). Or moviesDir + tvDir for two libraries.
   placeholders: { dir: '', moviesDir: '', tvDir: '' },
@@ -52,8 +52,19 @@ function merge(base, over) {
   return out;
 }
 
+/**
+ * Headstarr was called Headstart until 0.3.0. When a file with the new name is missing but one
+ * with the old name sits next to it, use that one, so existing installs keep their config
+ * and their state (which holds the secret their playback links are keyed with).
+ */
+export function legacyName(file) {
+  if (existsSync(file)) return file;
+  const old = join(dirname(file), basename(file).replace(/^headstarr/, 'headstart'));
+  return old !== file && existsSync(old) ? old : file;
+}
+
 export function loadConfig(path) {
-  const file = resolve(path ?? process.env.HEADSTART_CONFIG ?? './headstart.config.json');
+  const file = legacyName(resolve(path ?? process.env.HEADSTARR_CONFIG ?? process.env.HEADSTART_CONFIG ?? './headstarr.config.json'));
   let raw;
   try {
     raw = readFileSync(file, 'utf8').replace(/^﻿/, '');
@@ -63,6 +74,7 @@ export function loadConfig(path) {
   const cfg = merge(DEFAULTS, JSON.parse(raw));
   cfg._file = file;
   if (!isAbsolute(cfg.stateFile)) cfg.stateFile = resolve(dirname(file), cfg.stateFile);
+  cfg.stateFile = legacyName(cfg.stateFile);
   validate(cfg);
   return cfg;
 }

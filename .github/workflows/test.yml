@@ -17,9 +17,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: node --test test/planner.test.js test/relay.test.js test/engine.test.js test/jellyfin.test.js test/paths.test.js test/ui.test.js
+      - run: node --test test/planner.test.js test/relay.test.js test/engine.test.js test/jellyfin.test.js test/paths.test.js test/ui.test.js test/config.test.js
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t headstart:ci .
+      - run: docker build -t headstarr:ci .

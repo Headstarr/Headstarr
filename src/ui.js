@@ -77,7 +77,7 @@ export function renderStatusPage({ rows = [], playable = 0, updated = null, stal
 <meta name="color-scheme" content="dark">
 <noscript><meta http-equiv="refresh" content="15"></noscript>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<title>${playable ? `(${playable}) ` : ''}Headstart</title>
+<title>${playable ? `(${playable}) ` : ''}Headstarr</title>
 <style>
 :root{--bg:#101010;--card:#1c1c1c;--card2:#242424;--line:#2e2e2e;--text:#e8e8e8;--dim:#9a9a9a;--accent:#22a6f2;--teal:#5eead4;--ok:#5eead4;--warn:#f0b44c;--err:#f2706a}
 *{box-sizing:border-box}
@@ -120,7 +120,7 @@ footer{max-width:860px;margin:0 auto;padding:0 1.25rem 2rem;color:#5e5e5e;font-s
 @media (max-width:560px){header .meta .chip.when{display:none}main{padding:.8rem}.card{padding:.85rem}}
 </style></head>
 <body>
-<header>${ICON_SVG}<h1>Headstart</h1>
+<header>${ICON_SVG}<h1>Headstarr</h1>
   <div class="meta" id="meta"><span class="chip"><b>${playable}</b> playable early</span><span class="chip"><b>${downloading}</b> downloading</span><span class="chip when">${time ? `Updated ${esc(time)}` : 'Starting…'}</span></div>
 </header>
 <main id="main">${notice}${body}</main>

@@ -18,7 +18,7 @@ export class JellyfinClient {
   constructor({ url, apiKey, pathMappings = [] }) {
     this.base = url.replace(/\/+$/, '');
     this.headers = { Authorization: `MediaBrowser Token="${apiKey}"` };
-    // Headstart's paths -> the same folders as Jellyfin sees them (Docker volume layouts differ).
+    // Headstarr's paths -> the same folders as Jellyfin sees them (Docker volume layouts differ).
     this.pathMappings = pathMappings;
   }
 

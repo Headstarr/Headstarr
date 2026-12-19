@@ -6,7 +6,7 @@ import { mapPath } from '../paths.js';
 
 /**
  * qBittorrent WebUI API v2 adapter.
- * Exposes the small surface Headstart needs: torrents by category, per-file layout,
+ * Exposes the small surface Headstarr needs: torrents by category, per-file layout,
  * per-piece completion, and in-order download switches.
  */
 export class QbittorrentClient {
@@ -15,7 +15,7 @@ export class QbittorrentClient {
     this.username = username;
     this.password = password;
     this.manageOrdering = manageOrdering;
-    // qBittorrent's paths -> the same folders as Headstart sees them (Docker volume layouts differ).
+    // qBittorrent's paths -> the same folders as Headstarr sees them (Docker volume layouts differ).
     this.pathMappings = pathMappings;
     this.cookie = null;
     this.prefs = null;
@@ -119,7 +119,7 @@ export class QbittorrentClient {
     }
   }
 
-  /** Where the bytes of a file currently live on disk, as Headstart sees it. */
+  /** Where the bytes of a file currently live on disk, as Headstarr sees it. */
   async filePath(t, file) {
     const prefs = await this.preferences();
     const local = (p) => mapPath(p, this.pathMappings);

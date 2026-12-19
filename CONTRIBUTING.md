@@ -1,13 +1,13 @@
 # Contributing
 
-Bug reports, ideas and pull requests are welcome. Headstart is a small project run in spare time, so
+Bug reports, ideas and pull requests are welcome. Headstarr is a small project run in spare time, so
 answers may take a few days.
 
 ## Reporting a bug
 
 Open an issue and include:
 
-- the Headstart version (`package.json`) and how you run it: Windows, Linux or Docker;
+- the Headstarr version (`package.json`) and how you run it: Windows, Linux or Docker;
 - the versions of qBittorrent, Radarr/Sonarr and Jellyfin;
 - what the status page (`http://<host>:8097/`) shows for the download;
 - the log around the problem, ideally with `"logLevel": "debug"` in your config.
@@ -21,7 +21,7 @@ Security problems go to a private report, not an issue: see [SECURITY.md](SECURI
 
 - **Open an issue first for anything bigger than a small fix**, such as a new download client or a
   change to when items become playable, so we can agree on the approach before you spend time on it.
-- **No npm dependencies.** Headstart uses only Node.js built-ins (Node 20+, ES modules); please keep
+- **No npm dependencies.** Headstarr uses only Node.js built-ins (Node 20+, ES modules); please keep
   it that way.
 - **`npm test` must pass**, and new behaviour should come with a test. CI runs the tests on Linux and
   Windows with Node 20 and 22 and builds the Docker image.
@@ -34,7 +34,7 @@ Security problems go to a private report, not an issue: see [SECURITY.md](SECURI
 ## Trying changes without a real download
 
 `demo/fake-download.mjs` pretends to be qBittorrent and Radarr and reports a file arriving in order,
-so you can run Headstart against a throwaway Jellyfin. [demo/README.md](demo/README.md) explains the
+so you can run Headstarr against a throwaway Jellyfin. [demo/README.md](demo/README.md) explains the
 setup. `test/simulate.mjs` and `test/playback-check.mjs` are manual end-to-end checks against a real
 Jellyfin.
 

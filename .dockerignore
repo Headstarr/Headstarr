@@ -2,5 +2,7 @@
 node_modules
 test
 *.log
+headstarr.config.json
 headstart.config.json
+headstarr-state.json*
 headstart-state.json*
