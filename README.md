@@ -184,6 +184,6 @@ already fetching. Use it only for content you have the right to download.
 MIT
 
 The demo uses *Big Buck Bunny*, *Sintel*, *Tears of Steel*, *Elephants Dream* and *Cosmos Laundromat*,
-open films Â© Blender Foundation (blender.org), licensed under Creative Commons Attribution. Posters
+open films © Blender Foundation (blender.org), licensed under Creative Commons Attribution. Posters
 and descriptions in the demo come from TMDb through Jellyfin. The download in the demo is simulated
 with `demo/fake-download.mjs`.

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contiguousPrefix, hasRange, pieceSpan, readiness, SpeedTracker, tailReady } from '../src/planner.js';
 import { parseRange } from '../src/relay.js';
+import { join } from 'node:path';
 import { placeholderPath, safeName } from '../src/placeholders.js';
 
 const MB = 1048576;
@@ -72,10 +73,13 @@ test('range header parsing', () => {
 });
 
 test('placeholder paths carry provider ids', () => {
-  const cfg = { placeholders: { moviesDir: 'C:\\hs\\movies', tvDir: 'C:\\hs\\tv' } };
+  // Placeholders live on Headstart's own machine, so paths use this platform's separator.
+  const moviesDir = join('hs', 'movies');
+  const tvDir = join('hs', 'tv');
+  const cfg = { placeholders: { moviesDir, tvDir } };
   assert.equal(placeholderPath(cfg, { kind: 'movie', title: 'Example Film: Part Two', year: 2024, tmdbId: 222, quality: 'WEBDL-2160p' }, 'x.mkv'),
-    'C:\\hs\\movies\\Example Film Part Two (2024) [tmdbid-222]\\Example Film Part Two (2024) - 2160p.strm');
+    join(moviesDir, 'Example Film Part Two (2024) [tmdbid-222]', 'Example Film Part Two (2024) - 2160p.strm'));
   assert.equal(placeholderPath(cfg, { kind: 'episode', series: { title: 'Example Show', year: 2004, tvdbId: 333 }, fileEpisodes: [{ season: 2, episode: 3 }] }, 'x.mkv'),
-    'C:\\hs\\tv\\Example Show (2004) [tvdbid-333]\\Season 02\\Example Show - S02E03.strm');
+    join(tvDir, 'Example Show (2004) [tvdbid-333]', 'Season 02', 'Example Show - S02E03.strm'));
   assert.equal(safeName('AC/DC: Live?'), 'AC DC Live');
 });
