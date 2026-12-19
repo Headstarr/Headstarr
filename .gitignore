@@ -1,0 +1,8 @@
+node_modules/
+headstart.config.json
+headstart-state.json*
+state.json
+data/
+.env
+.env.*
+*.log

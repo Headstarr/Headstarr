@@ -1,0 +1,88 @@
+import { readFileSync } from 'node:fs';
+import { dirname, isAbsolute, resolve } from 'node:path';
+import { checkMappings } from './paths.js';
+
+const DEFAULTS = {
+  logLevel: 'info',
+  pollSeconds: 10,
+  // Relative paths are relative to the config file's folder.
+  stateFile: './headstart-state.json',
+  server: {
+    bind: '0.0.0.0',
+    port: 8097,
+    // Base URL that Jellyfin *and its clients* use to reach the relay (clients may play the link directly).
+    publicBaseUrl: 'http://127.0.0.1:8097',
+    // Status page at "/": "on" (whole network), "localhost" (this machine only) or "off".
+    statusPage: 'on',
+    // Optional password for the status page (browser asks; any user name). Playback links never need it.
+    statusPassword: '',
+  },
+  // pathMappings: [{ from: <path as qBittorrent reports it>, to: <same folder as Headstart sees it> }]
+  downloadClient: { type: 'qbittorrent', url: 'http://127.0.0.1:8080', username: '', password: '', manageOrdering: true, pathMappings: [] },
+  // Each arr may have pathMappings: [{ from: <Headstart path>, to: <same folder as that arr sees it> }]
+  arrs: [],
+  // libraryName: when set (single-library mode), the library is named "<libraryName>" or, with
+  // showCountInName, "<libraryName> (<count>)".
+  // pathMappings: [{ from: <Headstart path>, to: <same folder as Jellyfin sees it> }]
+  jellyfin: { url: 'http://127.0.0.1:8096', apiKey: '', notifyScan: true, libraryName: '', showCountInName: true, pathMappings: [] },
+  // dir: one folder for everything (one Jellyfin *movies* library). Or moviesDir + tvDir for two libraries.
+  placeholders: { dir: '', moviesDir: '', tvDir: '' },
+  policy: {
+    // Start only when the rest of the file is expected to arrive within this fraction of the runtime.
+    safetyFactor: 0.75,
+    // Never start with less than this much contiguous data from the start of the file.
+    minBufferMB: 64,
+    // Speed is averaged over this window (seconds) before it is trusted.
+    speedWindowSeconds: 120,
+    minSpeedSamples: 3,
+    // Assumed runtime when the arr does not know it.
+    fallbackMovieMinutes: 100,
+    fallbackEpisodeMinutes: 45,
+    // Import finished episodes from season packs before the whole pack completes (Sonarr only).
+    earlyImportPacks: true,
+    videoExtensions: ['.mkv', '.mp4', '.m4v', '.avi', '.mov', '.ts', '.wmv', '.webm'],
+    minVideoMB: 80,
+  },
+};
+
+function merge(base, over) {
+  if (Array.isArray(base) || typeof base !== 'object' || base === null) return over ?? base;
+  const out = { ...base };
+  for (const [k, v] of Object.entries(over ?? {})) out[k] = (k in base) ? merge(base[k], v) : v;
+  return out;
+}
+
+export function loadConfig(path) {
+  const file = resolve(path ?? process.env.HEADSTART_CONFIG ?? './headstart.config.json');
+  let raw;
+  try {
+    raw = readFileSync(file, 'utf8').replace(/^﻿/, '');
+  } catch (e) {
+    throw new Error(`Cannot read config ${file}: ${e.message}`);
+  }
+  const cfg = merge(DEFAULTS, JSON.parse(raw));
+  cfg._file = file;
+  if (!isAbsolute(cfg.stateFile)) cfg.stateFile = resolve(dirname(file), cfg.stateFile);
+  validate(cfg);
+  return cfg;
+}
+
+export function validate(cfg) {
+  const errs = [];
+  if (cfg.downloadClient.type !== 'qbittorrent') errs.push(`downloadClient.type "${cfg.downloadClient.type}" is not supported yet (qbittorrent only)`);
+  if (!cfg.jellyfin.apiKey) errs.push('jellyfin.apiKey is required');
+  if (!cfg.placeholders.dir && !cfg.placeholders.moviesDir && !cfg.placeholders.tvDir) errs.push('set placeholders.dir (one library) or placeholders.moviesDir and/or tvDir');
+  if (!Array.isArray(cfg.arrs) || cfg.arrs.length === 0) errs.push('arrs: add at least one Radarr or Sonarr instance');
+  for (const a of cfg.arrs ?? []) {
+    if (!['radarr', 'sonarr'].includes(a.type)) errs.push(`arrs: unknown type "${a.type}"`);
+    if (!a.url || !a.apiKey || !a.category) errs.push(`arrs: "${a.name ?? a.type}" needs url, apiKey and category (the download client category it uses)`);
+    errs.push(...checkMappings(a.pathMappings, `arrs "${a.name ?? a.type}" pathMappings`));
+  }
+  errs.push(...checkMappings(cfg.downloadClient.pathMappings, 'downloadClient.pathMappings'));
+  errs.push(...checkMappings(cfg.jellyfin.pathMappings, 'jellyfin.pathMappings'));
+  if (!['on', 'localhost', 'off'].includes(cfg.server.statusPage)) errs.push('server.statusPage must be "on", "localhost" or "off"');
+  if (!/^https?:\/\//i.test(cfg.server.publicBaseUrl ?? '')) errs.push('server.publicBaseUrl must start with http:// or https://');
+  const p = cfg.policy;
+  if (!(p.safetyFactor > 0 && p.safetyFactor <= 1)) errs.push('policy.safetyFactor must be in (0, 1]');
+  if (errs.length) throw new Error('Invalid config:\n  - ' + errs.join('\n  - '));
+}

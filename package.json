@@ -1,0 +1,15 @@
+{
+  "name": "headstart",
+  "version": "0.2.1",
+  "description": "Start watching in Jellyfin while Radarr/Sonarr downloads are still in progress.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": { "headstart": "src/index.js" },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/planner.test.js test/relay.test.js test/engine.test.js test/jellyfin.test.js test/paths.test.js test/ui.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "dependencies": {}
+}

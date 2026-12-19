@@ -1,0 +1,41 @@
+{
+  "logLevel": "info",
+  "pollSeconds": 10,
+  "stateFile": "./headstart-state.json",
+  "server": {
+    "bind": "0.0.0.0",
+    "port": 8097,
+    "publicBaseUrl": "http://192.168.1.10:8097",
+    "statusPage": "on",
+    "statusPassword": ""
+  },
+  "downloadClient": {
+    "type": "qbittorrent",
+    "url": "http://127.0.0.1:8080",
+    "username": "admin",
+    "password": "CHANGE-ME",
+    "manageOrdering": true,
+    "pathMappings": []
+  },
+  "arrs": [
+    { "name": "radarr", "type": "radarr", "url": "http://127.0.0.1:7878", "apiKey": "CHANGE-ME", "category": "radarr" },
+    { "name": "sonarr", "type": "sonarr", "url": "http://127.0.0.1:8989", "apiKey": "CHANGE-ME", "category": "sonarr", "pathMappings": [] }
+  ],
+  "jellyfin": {
+    "url": "http://127.0.0.1:8096",
+    "apiKey": "CHANGE-ME",
+    "notifyScan": true,
+    "libraryName": "Downloading",
+    "showCountInName": true,
+    "pathMappings": []
+  },
+  "placeholders": {
+    "dir": "/data/headstart/downloading"
+  },
+  "policy": {
+    "safetyFactor": 0.75,
+    "minBufferMB": 64,
+    "speedWindowSeconds": 120,
+    "earlyImportPacks": true
+  }
+}
