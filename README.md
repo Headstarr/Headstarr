@@ -174,6 +174,11 @@ fills in while being read; served bytes must equal the real data), path mappings
 and the hand-over logic. `test/simulate.mjs` and `test/playback-check.mjs` are manual end-to-end
 checks against a real Jellyfin.
 
+## Contributing
+
+Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). For anything bigger
+than a small fix, please open an issue first.
+
 ## Legal
 
 Headstart contains no indexers, sources or content. It plays files your own download client is
