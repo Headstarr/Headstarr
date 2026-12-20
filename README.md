@@ -185,6 +185,12 @@ fills in while being read; served bytes must equal the real data), path mappings
 and the hand-over logic. `test/simulate.mjs` and `test/playback-check.mjs` are manual end-to-end
 checks against a real Jellyfin.
 
+## How it was made
+
+Headstarr is written with Claude Code, Anthropic's AI coding tool, directed by its maintainer. It
+runs on a real Sonarr, Radarr, qBittorrent and Jellyfin setup on Windows, and the tests run on
+Windows and Linux for every change.
+
 ## Contributing
 
 Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). For anything bigger
