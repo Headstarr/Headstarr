@@ -24,7 +24,8 @@ const DEFAULTS = {
   // libraryName: when set (single-library mode), the library is named "<libraryName>" or, with
   // showCountInName, "<libraryName> (<count>)".
   // pathMappings: [{ from: <Headstarr path>, to: <same folder as Jellyfin sees it> }]
-  jellyfin: { url: 'http://127.0.0.1:8096', apiKey: '', notifyScan: true, libraryName: '', showCountInName: true, pathMappings: [] },
+  jellyfin: { type: 'jellyfin', url: 'http://127.0.0.1:8096', apiKey: '', notifyScan: true, libraryName: '', showCountInName: true, pathMappings: [] },
+  // Emby instead of Jellyfin (experimental): use an "emby" block with the same settings.
   // dir: one folder for everything (one Jellyfin *movies* library). Or moviesDir + tvDir for two libraries.
   placeholders: { dir: '', moviesDir: '', tvDir: '' },
   policy: {
@@ -63,6 +64,20 @@ export function legacyName(file) {
   return old !== file && existsSync(old) ? old : file;
 }
 
+/**
+ * The media server's settings always end up in cfg.jellyfin, with `type` saying which one it is.
+ * An "emby" block takes the place of the "jellyfin" one.
+ */
+export function withMediaServer(raw) {
+  const { emby, ...rest } = raw;
+  if (!emby) return merge(DEFAULTS, rest);
+  if (rest.jellyfin) throw new Error('Invalid config:\n  - use either "jellyfin" or "emby", not both');
+  const cfg = merge(DEFAULTS, { ...rest, jellyfin: emby });
+  cfg.jellyfin.type = 'emby';
+  cfg.jellyfin.showCountInName = false; // Jellyfin only
+  return cfg;
+}
+
 export function loadConfig(path) {
   const file = legacyName(resolve(path ?? process.env.HEADSTARR_CONFIG ?? process.env.HEADSTART_CONFIG ?? './headstarr.config.json'));
   let raw;
@@ -71,7 +86,7 @@ export function loadConfig(path) {
   } catch (e) {
     throw new Error(`Cannot read config ${file}: ${e.message}`);
   }
-  const cfg = merge(DEFAULTS, JSON.parse(raw));
+  const cfg = withMediaServer(JSON.parse(raw));
   cfg._file = file;
   if (!isAbsolute(cfg.stateFile)) cfg.stateFile = resolve(dirname(file), cfg.stateFile);
   cfg.stateFile = legacyName(cfg.stateFile);
@@ -82,7 +97,9 @@ export function loadConfig(path) {
 export function validate(cfg) {
   const errs = [];
   if (cfg.downloadClient.type !== 'qbittorrent') errs.push(`downloadClient.type "${cfg.downloadClient.type}" is not supported yet (qbittorrent only)`);
-  if (!cfg.jellyfin.apiKey) errs.push('jellyfin.apiKey is required');
+  const media = cfg.jellyfin.type;
+  if (!['jellyfin', 'emby'].includes(media)) errs.push(`jellyfin.type "${media}" is not supported (for Emby, use an "emby" block)`);
+  if (!cfg.jellyfin.apiKey) errs.push(`${media}.apiKey is required`);
   if (!cfg.placeholders.dir && !cfg.placeholders.moviesDir && !cfg.placeholders.tvDir) errs.push('set placeholders.dir (one library) or placeholders.moviesDir and/or tvDir');
   if (!Array.isArray(cfg.arrs) || cfg.arrs.length === 0) errs.push('arrs: add at least one Radarr or Sonarr instance');
   for (const a of cfg.arrs ?? []) {
@@ -91,7 +108,7 @@ export function validate(cfg) {
     errs.push(...checkMappings(a.pathMappings, `arrs "${a.name ?? a.type}" pathMappings`));
   }
   errs.push(...checkMappings(cfg.downloadClient.pathMappings, 'downloadClient.pathMappings'));
-  errs.push(...checkMappings(cfg.jellyfin.pathMappings, 'jellyfin.pathMappings'));
+  errs.push(...checkMappings(cfg.jellyfin.pathMappings, `${media}.pathMappings`));
   if (!['on', 'localhost', 'off'].includes(cfg.server.statusPage)) errs.push('server.statusPage must be "on", "localhost" or "off"');
   if (!/^https?:\/\//i.test(cfg.server.publicBaseUrl ?? '')) errs.push('server.publicBaseUrl must start with http:// or https://');
   const p = cfg.policy;

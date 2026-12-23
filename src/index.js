@@ -6,6 +6,7 @@ import { log, setLevel } from './log.js';
 import { QbittorrentClient } from './clients/qbittorrent.js';
 import { ArrClient } from './clients/arr.js';
 import { JellyfinClient } from './clients/jellyfin.js';
+import { EmbyClient } from './clients/emby.js';
 import { Engine } from './engine.js';
 import { createRelay } from './relay.js';
 
@@ -29,10 +30,13 @@ for (const d of [cfg.placeholders.dir, cfg.placeholders.moviesDir, cfg.placehold
   });
 }
 
+const emby = cfg.jellyfin.type === 'emby';
+if (emby) log.info('Emby support is experimental; please report how it goes: https://github.com/Headstarr/Headstarr/issues');
+
 const engine = new Engine(cfg, {
   dl: new QbittorrentClient(cfg.downloadClient),
   arrs: cfg.arrs.map((a) => new ArrClient(a)),
-  jellyfin: new JellyfinClient(cfg.jellyfin),
+  jellyfin: emby ? new EmbyClient(cfg.jellyfin) : new JellyfinClient(cfg.jellyfin),
 });
 await engine.load();
 

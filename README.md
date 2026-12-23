@@ -62,6 +62,7 @@ reachable, normally your home network.
     pieces in order instead of the rarest first.
 - Radarr and/or Sonarr (v3 API). Tested with Radarr 7 and Sonarr 4.
 - Jellyfin. Tested with 12.4; older versions that have the same API (10.9+) should work but are untested.
+  Emby can be used instead, as an experiment; see **Emby** below.
 
 ## Setup
 
@@ -137,6 +138,34 @@ mounts Headstarr's placeholder folder `/data/headstarr` as `/media/headstarr`:
 If every container uses the same paths for the same folders (the common "/data" layout), no
 mappings are needed. Headstarr logs a hint when qBittorrent's save folder does not exist from its
 point of view.
+
+## Emby (experimental)
+
+Emby support is written from Emby's published API description and tested against a simulated
+server only. **Nobody has run it on a real Emby server yet.** If you try it, please
+[open an issue](https://github.com/Headstarr/Headstarr/issues) and say how it went, also when it
+simply works.
+
+In the config, replace the `jellyfin` block with an `emby` one (use one or the other):
+
+```json
+"emby": {
+  "url": "http://127.0.0.1:8096",
+  "apiKey": "CHANGE-ME",
+  "libraryName": "Downloading"
+}
+```
+
+Create the key in Emby's server dashboard, under Advanced > Security. `notifyScan` and
+`pathMappings` work as they do for Jellyfin, and everything else in this README applies too, with
+these differences:
+
+- The library name does not show the number of items.
+- For an Emby library you made yourself, turn off chapter images and intro detection, so Emby does
+  not read files that are still downloading. Headstarr turns them off in the library it creates.
+
+Worth checking when you try it: the *Downloading* library appears, a film plays and buffers when it
+catches up with the download, and your place is kept after the import.
 
 ## Security
 

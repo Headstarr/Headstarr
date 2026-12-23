@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Experimental support for **Emby** instead of Jellyfin: use an `emby` block in the config. It has only
+  been tested against a simulated server; reports from real ones are welcome.
+
 ## 0.3.0
 
 - Renamed from Headstart to **Headstarr**, to match the *arr apps it works with. Existing installs

@@ -1,13 +1,13 @@
 import { request } from '../http.js';
 import { mapPath } from '../paths.js';
 
-const normPath = (p) => (p ?? '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+export const normPath = (p) => (p ?? '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
 /** True when `path` is inside `dir` (no `dir` means nothing is excluded). */
-const under = (path, dir) => !!dir && normPath(path).startsWith(normPath(dir) + '\\');
+export const under = (path, dir) => !!dir && normPath(path).startsWith(normPath(dir) + '\\');
 /** True when `path` is `dir` itself or inside it. */
 const within = (path, dir) => !!dir && (normPath(path) === normPath(dir) || under(path, dir));
 /** True when the item carries this provider id (keys are matched case-insensitively). */
-function hasProviderId(item, provider, id) {
+export function hasProviderId(item, provider, id) {
   if (id === undefined || id === null || id === '') return false;
   const key = Object.keys(item?.ProviderIds ?? {}).find((k) => k.toLowerCase() === provider.toLowerCase());
   return key !== undefined && String(item.ProviderIds[key]) === String(id);
@@ -15,6 +15,9 @@ function hasProviderId(item, provider, id) {
 
 /** Jellyfin API: scans, lookups, and carrying watch progress over to the final item. */
 export class JellyfinClient {
+  /** What logs and the status page call the media server. */
+  serverName = 'Jellyfin';
+
   constructor({ url, apiKey, pathMappings = [] }) {
     this.base = url.replace(/\/+$/, '');
     this.headers = { Authorization: `MediaBrowser Token="${apiKey}"` };

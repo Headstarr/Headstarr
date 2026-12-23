@@ -60,9 +60,9 @@ function card(r) {
 }
 
 /**
- * data: { rows, playable, updated: Date|null, staleName: {seen, want}|null }
+ * data: { rows, playable, updated: Date|null, staleName: {seen, want}|null, server: 'Jellyfin'|'Emby' }
  */
-export function renderStatusPage({ rows = [], playable = 0, updated = null, staleName = null }) {
+export function renderStatusPage({ rows = [], playable = 0, updated = null, staleName = null, server = 'Jellyfin' }) {
   const time = updated ? updated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : null;
   const downloading = rows.filter((r) => r.progress != null && r.progress < 1).length;
   const notice = staleName
@@ -70,7 +70,7 @@ export function renderStatusPage({ rows = [], playable = 0, updated = null, stal
     : '';
   const body = rows.length
     ? rows.map(card).join('\n')
-    : `<div class="empty">${ICON_SVG}<h2>Nothing downloading</h2><p>Requests from Seerr, Radarr or Sonarr show up here, and in Jellyfin's <b>Downloading</b> library as soon as they can be played.</p></div>`;
+    : `<div class="empty">${ICON_SVG}<h2>Nothing downloading</h2><p>Requests from Seerr, Radarr or Sonarr show up here, and in ${esc(server)}'s <b>Downloading</b> library as soon as they can be played.</p></div>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -124,7 +124,7 @@ footer{max-width:860px;margin:0 auto;padding:0 1.25rem 2rem;color:#5e5e5e;font-s
   <div class="meta" id="meta"><span class="chip"><b>${playable}</b> playable early</span><span class="chip"><b>${downloading}</b> downloading</span><span class="chip when">${time ? `Updated ${esc(time)}` : 'Starting…'}</span></div>
 </header>
 <main id="main">${notice}${body}</main>
-<footer>Updates every few seconds. Items marked <b>Playable now</b> are in Jellyfin's Downloading library.</footer>
+<footer>Updates every few seconds. Items marked <b>Playable now</b> are in ${esc(server)}'s Downloading library.</footer>
 <script>
 (function () {
   async function refresh() {

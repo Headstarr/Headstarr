@@ -21,6 +21,7 @@ export class Engine {
     this.dl = dl;
     this.arrs = arrs;
     this.jf = jellyfin;
+    this.server = jellyfin?.serverName ?? 'Jellyfin';
     this.speed = new SpeedTracker(cfg.policy.speedWindowSeconds);
     this.state = { entries: {}, earlyImported: {} };
     this.retired = new Map();       // token -> { name, size, path, until }
@@ -251,10 +252,10 @@ export class Engine {
       await this.save();
       log.info(`playable early: ${title} ${media.kind === 'episode' ? label : ''} (${decision.reason})`);
       if (this.cfg.jellyfin.notifyScan) {
-        await this.jf.notifyPaths([dirname(phPath)], 'Created').catch((e) => log.warn('jellyfin notify failed', e));
+        await this.jf.notifyPaths([dirname(phPath)], 'Created').catch((e) => log.warn(`${this.server} notify failed`, e));
         // Path notifications are often ignored; the placeholder library is tiny, so just rescan it.
         const libId = await this.jf.libraryIdFor(placeholderRootFor(this.cfg, fileMedia.kind)).catch(() => null);
-        if (libId) await this.jf.refreshItem(libId).catch((e) => log.warn('jellyfin refresh failed', e));
+        if (libId) await this.jf.refreshItem(libId).catch((e) => log.warn(`${this.server} refresh failed`, e));
       }
       row.files.push({ name: label, note: 'playable now', placeholder: true });
     }
@@ -288,9 +289,9 @@ export class Engine {
             const libId = await this.jf.libraryIdFor(this.placeholderRoot(e));
             if (libId) {
               await this.jf.refreshItem(libId);
-              log.info(`Jellyfin had not picked up ${basename(e.placeholder)}; refreshing the library`);
+              log.info(`${this.server} had not picked up ${basename(e.placeholder)}; refreshing the library`);
             } else {
-              log.warn(`no Jellyfin library contains ${this.placeholderRoot(e)} - add one (see README)`);
+              log.warn(`no ${this.server} library contains ${this.placeholderRoot(e)} - add one (see README)`);
             }
             e.refreshRequested = true;
             await this.save();
@@ -328,7 +329,7 @@ export class Engine {
           const ph = await this.placeholderItem(e).catch(() => null);
           if (ph) copied = await this.jf.copyUserData(ph.Id, real.Id);
         }
-        log.info(`finished: ${basename(e.placeholder)} -> library${real ? '' : ' (real item not found in Jellyfin)'}; progress copied for ${copied} user(s)`);
+        log.info(`finished: ${basename(e.placeholder)} -> library${real ? '' : ` (real item not found in ${this.server})`}; progress copied for ${copied} user(s)`);
         const t = this.torrents.get(e.hash);
         await this.retire(e, t ? await this.dl.filePath(t, { name: e.fileName }) : null);
       } catch (err) {
@@ -347,7 +348,7 @@ export class Engine {
     // Jellyfin tends to ignore 'Deleted' notifications; rescanning the (small) placeholder library is reliable.
     if (this.cfg.jellyfin.notifyScan) await this.jf.notifyPaths([dirname(e.placeholder)], 'Deleted').catch(() => {});
     const libId = await this.jf.libraryIdFor(root).catch(() => null);
-    if (libId) await this.jf.refreshItem(libId).catch((err) => log.warn('jellyfin refresh failed', err));
+    if (libId) await this.jf.refreshItem(libId).catch((err) => log.warn(`${this.server} refresh failed`, err));
   }
 
   // ---------- library name shows how many items are in it, e.g. "Downloading (2)" ----------
@@ -362,11 +363,11 @@ export class Engine {
     try {
       if (!(await this.jf.libraryFor(dir))) {
         await this.jf.createLibrary(dir, base);
-        log.info(`created Jellyfin library "${base}" for ${dir}`);
+        log.info(`created ${this.server} library "${base}" for ${dir}`);
       }
-      if (await this.jf.ensureRealtimeMonitor(dir)) log.info(`turned on folder watching for the Jellyfin library at ${dir}`);
+      if (await this.jf.ensureRealtimeMonitor(dir)) log.info(`turned on folder watching for the ${this.server} library at ${dir}`);
       const changed = await this.jf.setLibraryDisplayName(dir, want);
-      if (changed) log.info(`Jellyfin library now shows as "${want}"`);
+      if (changed) log.info(`${this.server} library now shows as "${want}"`);
       // Jellyfin has been seen to keep showing an old name on home screens although the stored
       // name is right (fixed by a Jellyfin restart). Check what users actually see, on the periodic
       // re-check (not straight after a change, which Jellyfin applies a moment later).
@@ -375,14 +376,14 @@ export class Engine {
       this.libraryNameCheckedAt = Date.now();
     } catch (err) {
       this.jf.forgetLibraries();
-      log.warn('could not update the Jellyfin library name', err);
+      log.warn(`could not update the ${this.server} library name`, err);
     }
   }
 
   async checkVisibleName(dir, want) {
     const seen = await this.jf.viewName?.(dir).catch(() => null);
     if (!seen || seen === want) {
-      if (this.staleName) log.info(`Jellyfin now shows the library as "${want}" again`);
+      if (this.staleName) log.info(`${this.server} now shows the library as "${want}" again`);
       this.staleName = null;
       return;
     }
@@ -399,6 +400,7 @@ export class Engine {
       playable: Object.keys(this.state.entries).length,
       updated: this.lastTick,
       staleName: this.staleName,
+      server: this.server,
     });
   }
 }

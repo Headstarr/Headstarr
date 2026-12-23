@@ -36,6 +36,9 @@ export function episodeCode(eps) {
   return `S${pad(eps[0].season)}E${pad(eps[0].episode)}` + (eps.length > 1 ? `-E${pad(eps[eps.length - 1].episode)}` : '');
 }
 
+/** Emby documents [tmdbid=1]; Jellyfin documents [tmdbid-1]. */
+const idSep = (cfg) => (cfg.jellyfin?.type === 'emby' ? '=' : '-');
+
 /**
  * Where the placeholder (.strm) for a file goes. Folder names carry the TMDb / TVDb id so
  * Jellyfin matches the right title immediately. In single-library mode an episode gets a folder
@@ -47,7 +50,7 @@ export function placeholderPath(cfg, media, fileName) {
   if (media.kind === 'movie') {
     const t = safeName(media.title);
     const y = media.year ? ` (${media.year})` : '';
-    const folder = `${t}${y}${media.tmdbId ? ` [tmdbid-${media.tmdbId}]` : ''}`;
+    const folder = `${t}${y}${media.tmdbId ? ` [tmdbid${idSep(cfg)}${media.tmdbId}]` : ''}`;
     const version = /2160|4k|uhd/i.test(media.quality ?? '') ? ' - 2160p' : '';
     return join(root, folder, `${t}${y}${version}.strm`);
   }
@@ -57,7 +60,7 @@ export function placeholderPath(cfg, media, fileName) {
   if (!eps?.length) return null;
   const code = episodeCode(eps);
   if (singleLibrary(cfg)) return join(root, `${t} - ${code}`, `${t} - ${code}.strm`);
-  const folder = `${t}${s.year ? ` (${s.year})` : ''}${s.tvdbId ? ` [tvdbid-${s.tvdbId}]` : ''}`;
+  const folder = `${t}${s.year ? ` (${s.year})` : ''}${s.tvdbId ? ` [tvdbid${idSep(cfg)}${s.tvdbId}]` : ''}`;
   return join(root, folder, `Season ${pad(eps[0].season)}`, `${t} - ${code}.strm`);
 }
 
