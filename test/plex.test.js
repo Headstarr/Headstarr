@@ -88,7 +88,7 @@ async function fakePlex({ drive = 'H:\\', matches = true } = {}) {
     if ((m = /^(GET|PUT) \/library\/sections\/(\d+)(\/\w+)?$/.exec(key))) {
       const section = sections.find((s) => s.key === m[2]);
       if (!section) return send(404);
-      if (m[3] === '/refresh') { await scan(section); return send(200); }
+      if (m[3] === '/refresh') { plex.scanning = scan(section); await plex.scanning; return send(200); }
       if (m[3] === '/prefs') return send(200, { Setting: plex.prefs });
       if (m[3] === '/all') {
         if ((section.type === 'movie') !== (q.get('type') === '1')) return send(400);
@@ -155,7 +155,15 @@ async function setup({ arr = 'radarr', ...opts } = {}) {
   plex.driveUrl = s.base;
   s.finish = () => { s.hasFile = true; torrent.complete = true; torrent.progress = 1; };
   s.early = () => [...plex.items.values()].find((i) => i.ratingKey.startsWith('ph'));
-  s.end = async () => { await close(relay); await plex.close(); await rm(dir, { recursive: true, force: true }); };
+  s.end = async () => {
+    // Let a scan that is waiting or running finish before its servers go away.
+    await until(() => !s.engine.jf.scans.size, 'no scan is waiting');
+    await new Promise((r) => setTimeout(r, 20));
+    await plex.scanning;
+    await close(relay);
+    await plex.close();
+    await rm(dir, { recursive: true, force: true });
+  };
   return s;
 }
 
