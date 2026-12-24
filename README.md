@@ -177,10 +177,11 @@ Jellyfin:
   error or a dead player, and *Resume* fails because Plex saved the spot you skipped to: close the
   player and choose *Start from the beginning*. Skipping close to the end can mark the title as
   watched. Skips of a few seconds past the download just wait.
-- If the download stalls for minutes, playback can freeze; close the player and press Resume.
+- If the download stalls for minutes, or Headstarr is restarted, playback can freeze; close the player
+  and press Resume.
 
-The idea was tried on Windows with Plex 1.43 in the web player. TV and phone apps, Linux and macOS
-are untried. If you try it, please [open an issue](https://github.com/Headstarr/Headstarr/issues)
+It has been run on one real Plex server: 1.43 on Windows, in the web player, with test clips. TV and
+phone apps, Linux, macOS and shared users are untried. If you try it, please [open an issue](https://github.com/Headstarr/Headstarr/issues)
 and say how it went, also when it simply works.
 
 1. Install [rclone](https://rclone.org/downloads/), and on Windows also [WinFsp](https://winfsp.dev).
@@ -198,6 +199,7 @@ and say how it went, also when it simply works.
    `drive` is where you will mount the drive, as Plex sees it (`"/mnt/headstarr"` on Linux). `token` is
    the server owner's [Plex token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/).
    Keep it as private as a password. A token copied from the web app can stop working later.
+   (The way described there needs at least one item in a Plex library.)
 3. Start Headstarr. It logs an *address for rclone*. Mount it with exactly these options, under the
    same account that runs Plex:
 
@@ -207,14 +209,18 @@ and say how it went, also when it simply works.
 
    On Linux, mount to an empty folder instead of `H:`, and add `--allow-other` if Plex runs as another
    user. Keep rclone running: early entries only exist while it does.
-4. Headstarr creates the libraries *Downloading Movies* and *Downloading TV* once the drive is there
-   (it tries again every 5 minutes; restart it to try at once). It turns off what makes Plex read
+4. Headstarr creates the libraries *Downloading Movies* and *Downloading TV* by itself (if that fails,
+   it tries again every 5 minutes). It turns off what makes Plex read
    whole files in them. If you make them yourself, use the folders `Movies` and `TV` on the drive, in
    libraries of their own, and turn off preview thumbnails and intro, credits and ad detection. In
    Plex's server settings, set chapter thumbnails and loudness analysis to *never*, and leave *Empty
    trash automatically after every scan* on.
 
-When a download has been imported, its early entry stays until nobody is watching it any more. Your
+rclone logs an error (503) for every read Headstarr refuses; that is normal. Its log can also contain the
+secret drive address, so look before you share it.
+
+When a download has been imported, its early entry stays until nobody is watching it any more. If your
+download client deletes finished files at once, that can cut off someone still watching. Your
 watch position carries over; for titles Plex does not recognise, only the server owner's does.
 
 ## Security
@@ -226,8 +232,8 @@ watch position carries over; for titles Plex does not recognise, only the server
   `"localhost"` (this machine only; inside Docker that means only from within the container) or
   `"off"`; `server.statusPassword` adds a password prompt (any user name). Playback links never
   need the password, because players cannot type one.
-- The drive address for Plex contains a secret from the same file and is written to the log. Anyone who
-  has it can list and play what is downloading.
+- The drive address for Plex contains a secret from the same file and is written to the logs of
+  Headstarr and rclone. Anyone who has it can list and play what is downloading.
 - The config file holds your qBittorrent password and API keys: keep it readable only by the user
   Headstarr runs as.
 - Report security problems privately (see `SECURITY.md`).

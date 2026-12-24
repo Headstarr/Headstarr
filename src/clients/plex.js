@@ -59,7 +59,8 @@ export class PlexClient extends JellyfinClient {
   /** Turn off what makes Plex read whole files (preview thumbnails; intro, credits and ad detection). */
   async keepFromReadingFiles(id, agent) {
     const res = await this.call(`/library/sections/${id}/prefs`);
-    const on = (res?.MediaContainer?.Setting ?? []).filter((s) => s.type === 'bool' && /BIF|Marker|ChapterThumb/i.test(s.id) && ![false, 0, '0', 'false'].includes(s.value));
+    // Some are switches, some a choice where 0 is "disabled" (ad detection).
+    const on = (res?.MediaContainer?.Setting ?? []).filter((s) => ['bool', 'int'].includes(s.type) && /BIF|Marker|ChapterThumb/i.test(s.id) && ![false, 0, '0', 'false'].includes(s.value));
     if (!on.length) return;
     const q = new URLSearchParams({ agent, ...Object.fromEntries(on.map((s) => [`prefs[${s.id}]`, '0'])) });
     await this.call(`/library/sections/${id}?${q}`, { method: 'PUT' });

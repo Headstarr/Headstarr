@@ -50,7 +50,7 @@ async function fakePlex({ drive = 'H:\\', matches = true } = {}) {
   const items = new Map(); // ratingKey -> item
   const plex = { sections, items, playing: null, seen: [], driveUrl: null, scans: 0, prefs: [
     { id: 'enableBIFGeneration', type: 'bool', value: false }, { id: 'enableCreditsMarkerGeneration', type: 'bool', value: true },
-    { id: 'enableCinemaTrailers', type: 'bool', value: true }] };
+    { id: 'enableCinemaTrailers', type: 'bool', value: true }, { id: 'enableAdMarkerGeneration', type: 'int', value: 1 }] };
 
   async function scan(section) {
     const root = section.Location[0].path;
@@ -94,13 +94,14 @@ async function fakePlex({ drive = 'H:\\', matches = true } = {}) {
         if ((section.type === 'movie') !== (q.get('type') === '1')) return send(400);
         return list([...items.values()].filter((i) => i.section === section.key));
       }
-      if (m[1] === 'PUT' && !m[3] && q.get('agent')) { for (const p of plex.prefs) if (q.has(`prefs[${p.id}]`)) p.value = q.get(`prefs[${p.id}]`) !== '0'; return send(200); }
+      if (m[1] === 'PUT' && !m[3] && q.get('agent')) { for (const p of plex.prefs) if (q.has(`prefs[${p.id}]`)) p.value = p.type === 'int' ? Number(q.get(`prefs[${p.id}]`)) : q.get(`prefs[${p.id}]`) !== '0'; return send(200); }
     }
     if (key === 'GET /library/all') return list([...items.values()].filter((i) => String(i.type) === q.get('type') && (!q.get('guid') || i.guid === q.get('guid'))));
     if ((m = /^GET \/library\/metadata\/(\w+)(\/allLeaves)?$/.exec(key))) {
       if (m[2]) return list([...items.values()].filter((i) => i.show === m[1]));
       return items.has(m[1]) ? list([items.get(m[1])]) : send(404);
     }
+    if (key === 'GET /status/sessions' && plex.sessionsFail) return send(500);
     if (key === 'GET /status/sessions') return list(plex.playing ? [items.get(plex.playing)].filter(Boolean) : []);
     if (key === 'GET /:/progress' || key === 'GET /:/scrobble') {
       const item = items.get(q.get('key'));
@@ -140,7 +141,7 @@ async function setup({ arr = 'radarr', ...opts } = {}) {
     ? { kind: 'movie', arr, movieId: 7, title: 'Film: Part & "Two"', year: 2024, tmdbId: 999, runtime: 100 }
     : { kind: 'episode', arr, seriesId: 3, series: { title: 'Show', year: 2020, tvdbId: 444, runtime: 100 }, episodes: [], queueIds: [1] };
   s.engine = new Engine(cfg, {
-    dl: { torrents: async () => [torrent], pieceSize: async () => PIECE, files: async () => [{ index: 0, name: 'Release.MKV', size, offset: 0, progress: 0.44 }], pieceStates: async () => states, ensureOrdering: async () => {}, filePath: async () => disk },
+    dl: { torrents: async () => (s.removed ? [] : [torrent]), pieceSize: async () => PIECE, files: async () => [{ index: 0, name: 'Release.MKV', size, offset: 0, progress: 0.44 }], pieceStates: async () => states, ensureOrdering: async () => {}, filePath: async () => disk },
     arrs: [{ name: arr, type: arr, category: arr, movieHasFile: async () => s.hasFile, episodeHasFile: async () => s.hasFile,
       parseEpisodes: async () => [{ id: 1, season: 2, episode: 5, runtime: 100 }],
       queueByHash: async () => new Map(s.hasFile ? [] : [['abc', media]]) }],
@@ -190,7 +191,7 @@ test('movie: library made, on the drive early, kept while watched, then handed o
     const { plex, engine } = s;
     await engine.tick();
     assert.deepEqual(plex.sections.map((x) => [x.title, x.type, x.Location[0].path]), [['Downloading Movies', 'movie', 'H:\\Movies']]);
-    assert.deepEqual(plex.prefs.map((p) => p.value), [false, false, true], 'detection off, other settings left alone');
+    assert.deepEqual(plex.prefs.map((p) => p.value), [false, false, true, 0], 'detection off, other settings left alone');
     await until(() => s.early(), 'Plex has scanned the drive');
     assert.equal(s.early().Media[0].Part[0].file, 'H:\\Movies\\Film Part & Two (2024) {tmdb-999}\\Film Part & Two (2024).mkv');
     assert.equal(s.early().Media[0].Part[0].size, s.size);
@@ -214,6 +215,32 @@ test('movie: library made, on the drive early, kept while watched, then handed o
     assert.ok(plex.items.has('real'));
     assert.equal((await fetch(file, { method: 'HEAD' })).status, 200, 'an open reader may go on');
     assert.ok(!plex.seen.some((x) => /emptyTrash|DELETE/.test(x)));
+  } finally { await s.end(); }
+});
+
+test('someone still watching keeps the film when the torrent is removed or Plex does not answer', async () => {
+  const s = await setup();
+  try {
+    await s.engine.tick();
+    await until(() => s.early(), 'Plex has scanned the drive');
+    const url = s.base + (await walk(s.base))[0].path.split('/').map(encodeURIComponent).join('/');
+    s.plex.items.set('real', real('real', { guid: 'plex://movie/999' }));
+    s.plex.playing = s.early().ratingKey;
+    s.finish();
+    await s.engine.tick();
+    s.removed = true;
+    await s.engine.tick();
+    const res = await fetch(url, { headers: { Range: `bytes=${150 * MB}-${150 * MB + 9}` } });
+    assert.equal(res.status, 206);
+    assert.equal((await res.arrayBuffer()).byteLength, 10);
+
+    s.plex.sessionsFail = true;
+    s.plex.playing = null;
+    await s.engine.tick();
+    assert.equal(Object.keys(s.engine.state.entries).length, 1, 'not knowing is not the same as nobody');
+    s.plex.sessionsFail = false;
+    await s.engine.tick();
+    assert.deepEqual(s.engine.state.entries, {});
   } finally { await s.end(); }
 });
 

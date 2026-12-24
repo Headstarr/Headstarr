@@ -93,13 +93,13 @@ export class Engine {
       size: e.size,
       path: async () => {
         const t = this.torrents.get(e.hash);
-        return t ? this.dl.filePath(t, { name: e.fileName }) : null;
+        return t ? this.dl.filePath(t, { name: e.fileName }) : e.heldPath ?? null;
       },
       waitFor: async (start, len, signal) => {
         const deadline = Date.now() + MAX_WAIT_MS;
         for (;;) {
           if (signal?.aborted) throw new Error('aborted');
-          if (this.torrents.get(e.hash)?.complete) return;
+          if (this.isFinished(e)) return;
           const states = await this.pieces(e.hash);
           if (hasRange(file, e.pieceSize, states, start, len)) return;
           if (Date.now() > deadline) throw new Error('download did not reach this point in time');
@@ -109,9 +109,15 @@ export class Engine {
     };
   }
 
+  /** All there: the download is complete, or it was imported and the download client has let go of it. */
+  isFinished(e) {
+    const t = this.torrents.get(e.hash);
+    return t ? t.complete : !!e.heldPath;
+  }
+
   /** Is this position of the file too far past the download to wait for? */
   async tooFar(e, start) {
-    if (this.torrents.get(e.hash)?.complete) return false;
+    if (this.isFinished(e)) return false;
     const file = { offset: e.offset, size: e.size };
     const states = await this.pieces(e.hash);
     if (hasRange(file, e.pieceSize, states, start, 1)) return false;
@@ -384,12 +390,21 @@ export class Engine {
         }
         const rootDir = this.placeholderRoot(e);
         e.importedAt ??= new Date().toISOString();
-        const ph = await this.placeholderItem(e).catch(() => null);
+        const ph = await this.placeholderItem(e).catch((err) => {
+          if (this.drive) throw err; // not knowing whether someone is watching: try again later
+          return null;
+        });
         // Downloads finish before the viewer does. In Plex the entry being watched is a library item
         // with a file of its own, so leave both alone until they are done.
-        if (ph && await this.jf.isPlaying?.(ph.Id).catch(() => false)) {
+        if (ph && await this.jf.isPlaying?.(ph.Id)) {
           if (!e.held) log.info(`imported, but someone is watching ${basename(e.placeholder)}; keeping the early entry until they stop`);
-          e.held = true;
+          if (!e.held) {
+            // The download client may remove the torrent while they are still watching.
+            const held = this.torrents.get(e.hash);
+            if (held) e.heldPath = await this.dl.filePath(held, { name: e.fileName });
+            e.held = true;
+            await this.save();
+          }
           continue;
         }
         const real = e.media.kind === 'movie'
@@ -400,7 +415,7 @@ export class Engine {
         if (real && ph) copied = await this.jf.copyUserData(ph.Id, real.Id);
         log.info(`finished: ${basename(e.placeholder)} -> library${real ? '' : ` (real item not found in ${this.server})`}; progress copied for ${copied} user(s)`);
         const t = this.torrents.get(e.hash);
-        await this.retire(e, t ? await this.dl.filePath(t, { name: e.fileName }) : null);
+        await this.retire(e, t ? await this.dl.filePath(t, { name: e.fileName }) : e.heldPath ?? null);
       } catch (err) {
         log.warn(`finalize ${e.placeholder}: ${err.message}`);
       }
