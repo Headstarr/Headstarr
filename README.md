@@ -2,16 +2,15 @@
 
 # Headstarr
 
-**Start watching in Jellyfin while the download is still running.**
-
-Made for Jellyfin. [Plex](#plex-experimental) and [Emby](#emby-experimental) can be used too, as experiments.
+**Start watching while the download is still running.** For Jellyfin, with experimental support for
+[Plex](#plex-experimental) and [Emby](#emby-experimental).
 
 *Formerly Headstart (until 0.3.0). Existing installs keep working as they are; see the
 [changelog](CHANGELOG.md).*
 
 ![Headstarr demo: a film becomes playable in Jellyfin's Downloading library at 26%, plays while downloading, then moves to Movies with the watch position kept](docs/demo.gif)
 
-Headstarr sits next to Radarr, Sonarr, qBittorrent and Jellyfin. When a requested movie or episode
+Headstarr sits next to Radarr, Sonarr, qBittorrent and Jellyfin (or Plex or Emby). When a requested movie or episode
 has downloaded far enough that the rest will arrive before you get there, it appears in a
 *Downloading* library in Jellyfin and every Jellyfin app (web, desktop, Android TV, Streamyfin...);
 its name shows how many items it holds, e.g. *Downloading (2)*. Press play.
@@ -23,7 +22,7 @@ waiting for the whole season. When the pack finishes, Headstarr takes it off Son
 cannot link the early imports to the download and would otherwise show a permanent warning); the
 torrent keeps seeding, so use your download client's seeding limits to remove it afterwards.
 
-No Jellyfin plugin, no changes to your existing libraries, zero third-party npm packages.
+No media server plugin, no changes to your existing libraries, zero third-party npm packages.
 
 ## How it works
 
@@ -72,7 +71,8 @@ reachable, normally your home network.
    - `downloadClient`: qBittorrent URL, username, password.
    - `arrs`: one entry per Radarr/Sonarr instance with its API key and the qBittorrent
      **category** it uses.
-   - `jellyfin.apiKey`: create one in Jellyfin > Dashboard > API Keys.
+   - `jellyfin.apiKey`: create one in Jellyfin > Dashboard > API Keys. (For [Plex](#plex-experimental)
+     or [Emby](#emby-experimental), follow their own section for this part.)
    - `placeholders.dir`: an empty folder Headstarr can write and Jellyfin can read. Headstarr creates
      the Jellyfin library for it (*Downloading*, set by `jellyfin.libraryName`) and keeps a small
      `headstarr.txt` in it (Jellyfin ignores library folders that are empty when it scans).

@@ -8,7 +8,7 @@ answers may take a few days.
 Open an issue and include:
 
 - the Headstarr version (`package.json`) and how you run it: Windows, Linux or Docker;
-- the versions of qBittorrent, Radarr/Sonarr and Jellyfin;
+- the versions of qBittorrent, Radarr/Sonarr and Jellyfin, Plex or Emby;
 - what the status page (`http://<host>:8097/`) shows for the download;
 - the log around the problem, ideally with `"logLevel": "debug"` in your config.
 
