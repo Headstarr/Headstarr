@@ -4,6 +4,8 @@
 
 **Start watching in Jellyfin while the download is still running.**
 
+Made for Jellyfin. [Plex](#plex-experimental) and [Emby](#emby-experimental) can be used too, as experiments.
+
 *Formerly Headstart (until 0.3.0). Existing installs keep working as they are; see the
 [changelog](CHANGELOG.md).*
 
