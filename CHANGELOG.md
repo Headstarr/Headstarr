@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Experimental support for **Emby** instead of Jellyfin: use an `emby` block in the config. It has only
   been tested against a simulated server; reports from real ones are welcome.
 - Experimental support for **Plex** instead of Jellyfin: use a `plex` block in the config, and rclone to
-  mount the drive Headstarr offers. Skipping ahead past the downloaded part does not work; see the README.
+  mount the drive Headstarr offers. Skipping ahead past the downloaded part does not work; see the README. It
+  has been run on one real Plex server (Windows, web player).
+- Nothing changes for existing Jellyfin installs.
 
 ## 0.3.0
 
