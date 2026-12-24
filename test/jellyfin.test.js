@@ -108,17 +108,19 @@ test('the current watch position is handed over, not the one Jellyfin still show
 test('an old position on an early entry is put right once the viewer has stopped', async () => {
   const s = refreshedWhileWatching();
   s.shown.set('u1:ph', at(215));
-  for (const p of [220, 230, 246]) { // still playing: hands off
+  let now = 0;
+  const tick = (ids = ['ph', 'other']) => s.jf.repairUserData(ids, now += 10000);
+  for (const p of [220, 220, 230, 230, 246]) { // still playing, seen twice between two saves: hands off
     s.saved.set('u1:ph', at(p));
-    assert.equal(await s.jf.repairUserData(['ph', 'other']), 0);
+    assert.equal(await tick(), 0);
   }
-  assert.equal(await s.jf.repairUserData(['ph', 'other']), 1);
+  assert.equal(await tick(), 0);
+  assert.equal(await tick(), 1);
   assert.equal(s.shown.get('u1:ph').PlaybackPositionTicks, 246);
-  assert.equal(await s.jf.repairUserData(['ph', 'other']), 0);
+  assert.equal(await tick(), 0);
   // They go on watching, and finish.
   s.saved.set('u1:ph', at(0, true));
-  await s.jf.repairUserData(['ph']);
-  assert.equal(await s.jf.repairUserData(['ph']), 1);
+  for (const n of [0, 0, 1]) assert.equal(await tick(['ph']), n);
   assert.equal(s.shown.get('u1:ph').Played, true);
   assert.deepEqual(s.writes, ['u1:ph', 'u1:ph'], 'nothing written for anyone else, or twice');
   assert.equal(await s.jf.repairUserData([]), 0);

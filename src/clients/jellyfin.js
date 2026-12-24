@@ -13,6 +13,10 @@ export function hasProviderId(item, provider, id) {
   return key !== undefined && String(item.ProviderIds[key]) === String(id);
 }
 
+// Players report their position about every 10 seconds; one that stands still for longer than this
+// is not moving any more.
+const SETTLED_MS = 15000;
+
 /** Jellyfin API: scans, lookups, and carrying watch progress over to the final item. */
 export class JellyfinClient {
   /** What logs and the status page call the media server. */
@@ -184,11 +188,11 @@ export class JellyfinClient {
   /**
    * Put the current position back on items that still show an older one (see userDataOf), so that
    * Resume in Jellyfin starts at the right place. Call it regularly: a position is only looked at
-   * once it has stopped moving, and only once. Returns how many were put right.
+   * once it has stopped moving (never during playback), and only once. Returns how many were put right.
    */
-  async repairUserData(ids) {
+  async repairUserData(ids, now = Date.now()) {
     if (!ids.length) return 0;
-    this.positions ??= new Map(); // "user:item" -> { at, checked }
+    this.positions ??= new Map(); // "user:item" -> { at, since, checked }
     let repaired = 0;
     for (const u of await this.users()) {
       const current = await this.userDataOf(u.Id, ids).catch(() => new Map());
@@ -196,8 +200,8 @@ export class JellyfinClient {
         const at = `${d.PlaybackPositionTicks ?? 0}:${!!d.Played}`;
         const key = `${u.Id}:${id}`;
         const last = this.positions.get(key);
-        if (last?.at !== at) { this.positions.set(key, { at, checked: at === '0:false' }); continue; }
-        if (last.checked) continue;
+        if (last?.at !== at) { this.positions.set(key, { at, since: now, checked: at === '0:false' }); continue; }
+        if (last.checked || now - last.since < SETTLED_MS) continue;
         const shown = await this.call(`/UserItems/${id}/UserData?userId=${u.Id}`).catch(() => null);
         if (!shown) continue;
         if (`${shown.PlaybackPositionTicks ?? 0}:${!!shown.Played}` !== at) {

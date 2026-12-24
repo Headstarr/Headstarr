@@ -369,6 +369,10 @@ export class Engine {
             await this.save();
           }
         }
+        if (e.seenInJellyfin && !e.itemId) { // made by a version that did not keep this
+          e.itemId = (await this.placeholderItem(e).catch(() => null))?.Id;
+          if (e.itemId) await this.save();
+        }
         const arr = this.arrs.find((a) => a.name === e.arr);
         if (!arr) continue;
         const has = e.media.kind === 'movie'

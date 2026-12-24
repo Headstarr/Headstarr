@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - Jellyfin: pressing play within about a minute of a title appearing no longer loses your watch
   position. Jellyfin kept showing the position from before it refreshed the new title; Headstarr now

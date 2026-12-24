@@ -278,3 +278,15 @@ test("finished season pack imported early is taken off Sonarr's queue, and only 
   assert.deepEqual(removed, [[11, 12]]);
   await rm(dir, { recursive: true, force: true });
 });
+
+test('an early entry made by an older version gets its watch position looked after too', async () => {
+  const f = fakes({ fileSizeMB: 4000, runtime: 100 });
+  const { dir, engine } = await setup(f, f.movieArr);
+  f.torrent.progress = 0.2;
+  engine.state.entries.t = { token: 't', hash: f.torrent.hash, fileIndex: 0, fileName: 'x.mkv', size: 1, offset: 0, pieceSize: PIECE,
+    arr: f.movieArr.name, media: { kind: 'movie', movieId: 1, tmdbId: 1 }, placeholder: join(dir, 'movies', 'x', 'x.strm'),
+    createdAt: new Date().toISOString(), seenInJellyfin: new Date().toISOString() };
+  await engine.tick();
+  assert.deepEqual(f.calls.repaired, ['ph1']);
+  await rm(dir, { recursive: true, force: true });
+});
