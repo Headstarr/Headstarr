@@ -67,3 +67,59 @@ test('libraryFor does not match a library whose folder merely starts with the sa
   ] });
   assert.equal((await jf.libraryFor(PH)).id, 'lib1');
 });
+
+/**
+ * Jellyfin after it refreshed an item that is being watched: the list has the position playback
+ * saves, the item itself still answers with an older one until something is written to it.
+ */
+function refreshedWhileWatching() {
+  const jf = new JellyfinClient({ url: 'http://jf', apiKey: 'k' });
+  const s = { jf, saved: new Map(), shown: new Map(), writes: [], refuse: null };
+  jf.call = async (path, { method = 'GET', body } = {}) => {
+    const url = new URL(path, 'http://jf');
+    const user = url.searchParams.get('userId');
+    if (path === '/Users') return [{ Id: 'u1' }, { Id: 'u2' }];
+    if (user === s.refuse) throw new Error('HTTP 403');
+    if (url.pathname === '/Items') {
+      return { Items: url.searchParams.get('ids').split(',').map((Id) => ({ Id, UserData: s.saved.get(`${user}:${Id}`) ?? { PlaybackPositionTicks: 0, Played: false } })) };
+    }
+    const id = /^\/UserItems\/(\w+)\/UserData$/.exec(url.pathname)?.[1];
+    assert.ok(id, path);
+    const key = `${user}:${id}`;
+    if (method === 'GET') return s.shown.get(key) ?? { PlaybackPositionTicks: 0, Played: false };
+    s.writes.push(key); s.saved.set(key, body); s.shown.set(key, body);
+    return null;
+  };
+  return s;
+}
+const at = (PlaybackPositionTicks, Played = false) => ({ PlaybackPositionTicks, Played, PlayCount: 1 });
+
+test('the current watch position is handed over, not the one Jellyfin still shows', async () => {
+  const s = refreshedWhileWatching();
+  s.saved.set('u1:ph', at(246)); s.shown.set('u1:ph', at(215));
+  assert.equal(await s.jf.copyUserData('ph', 'real'), 1);
+  assert.equal(s.saved.get('u1:real').PlaybackPositionTicks, 246);
+  s.refuse = 'u1'; // someone without access to the library does not stop the others
+  s.saved.set('u2:ph', at(9));
+  assert.equal(await s.jf.copyUserData('ph', 'real'), 1);
+  assert.equal(s.saved.get('u2:real').PlaybackPositionTicks, 9);
+});
+
+test('an old position on an early entry is put right once the viewer has stopped', async () => {
+  const s = refreshedWhileWatching();
+  s.shown.set('u1:ph', at(215));
+  for (const p of [220, 230, 246]) { // still playing: hands off
+    s.saved.set('u1:ph', at(p));
+    assert.equal(await s.jf.repairUserData(['ph', 'other']), 0);
+  }
+  assert.equal(await s.jf.repairUserData(['ph', 'other']), 1);
+  assert.equal(s.shown.get('u1:ph').PlaybackPositionTicks, 246);
+  assert.equal(await s.jf.repairUserData(['ph', 'other']), 0);
+  // They go on watching, and finish.
+  s.saved.set('u1:ph', at(0, true));
+  await s.jf.repairUserData(['ph']);
+  assert.equal(await s.jf.repairUserData(['ph']), 1);
+  assert.equal(s.shown.get('u1:ph').Played, true);
+  assert.deepEqual(s.writes, ['u1:ph', 'u1:ph'], 'nothing written for anyone else, or twice');
+  assert.equal(await s.jf.repairUserData([]), 0);
+});

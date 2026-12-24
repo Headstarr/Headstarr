@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Jellyfin: pressing play within about a minute of a title appearing no longer loses your watch
+  position. Jellyfin kept showing the position from before it refreshed the new title; Headstarr now
+  reads the current one when the finished file takes over, and puts it back on the early entry.
+
 ## 0.4.0
 
 - Experimental support for **Emby** instead of Jellyfin: use an `emby` block in the config. It has only

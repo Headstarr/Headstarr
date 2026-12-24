@@ -43,7 +43,7 @@ function fakes({ fileSizeMB = 2000, runtime = 120, kind = 'movie', files } = {})
     episodeHasFile: async (id) => epHasFile.has(id),
     importFile: async (folder, path) => { calls.imports.push(path); return { ok: true, episodes: [path] }; },
   };
-  calls.refreshed = []; calls.renamed = [];
+  calls.refreshed = []; calls.renamed = []; calls.repaired = [];
   let libName = 'Downloading now';
   const jellyfin = {
     notifyPaths: async (p, t) => calls.notify.push(t),
@@ -57,6 +57,7 @@ function fakes({ fileSizeMB = 2000, runtime = 120, kind = 'movie', files } = {})
     refreshItem: async (id, o) => { calls.refreshed.push([id, !!o?.replaceMetadata]); },
     movieByTmdb: async () => [{ Id: 'real1' }],
     episodeByTvdb: async () => ({ Id: 'realEp' }),
+    repairUserData: async (ids) => { calls.repaired.push(...ids); return 0; },
     copyUserData: async (from, to) => { calls.copied.push([from, to]); return 1; },
   };
   const fill = (bytes) => { for (let p = 0; p < states.length && p * PIECE < bytes; p++) states[p] = 2; };
@@ -119,6 +120,7 @@ test('movie: waits while too slow, becomes playable, then hands over', async () 
   assert.equal(Object.keys(engine.state.entries).length, 0, 'placeholder retired');
   assert.equal(existsSync(entries[0].placeholder), false, 'placeholder file removed');
   assert.deepEqual(f.calls.copied, [['ph1', 'real1']]);
+  assert.ok(f.calls.repaired.includes('ph1'), 'positions are kept right while it is early');
   assert.ok(await engine.lookup(entries[0].token), 'still served for a while after hand-over');
   await rm(dir, { recursive: true, force: true });
 });

@@ -72,6 +72,9 @@ export class PlexClient extends JellyfinClient {
 
   async viewName() { return null; }
 
+  // Works around a Jellyfin problem.
+  async repairUserData() { return 0; }
+
   /** Scan a library once the drive has caught up. Asking again meanwhile starts the wait over. */
   async refreshItem(id) {
     clearTimeout(this.scans.get(id));

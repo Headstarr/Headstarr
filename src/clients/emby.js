@@ -68,6 +68,9 @@ export class EmbyClient extends JellyfinClient {
 
   async viewName() { return null; }
 
+  // Works around a Jellyfin problem; not known to happen in Emby.
+  async repairUserData() { return 0; }
+
   async refreshItem(id, { replaceMetadata = false } = {}) {
     const mode = replaceMetadata ? 'FullRefresh&ReplaceAllMetadata=true' : 'Default';
     // Unlike Jellyfin, Emby wants a body here.

@@ -168,16 +168,62 @@ export class JellyfinClient {
     return null;
   }
 
+  /**
+   * What one user has watched of these items: item id -> UserData.
+   * Read from the item list on purpose. Playback saves positions through its own copy of the item.
+   * When a refresh replaces the item meanwhile (Jellyfin refreshes a new item about a minute after it
+   * appears), /UserItems/{id}/UserData keeps answering with the position from before the refresh,
+   * while the list has the current one (seen on Jellyfin 12.4; its code
+   * reads the same in 10.11).
+   */
+  async userDataOf(userId, ids) {
+    const res = await this.call(`/Items?ids=${ids.join(',')}&userId=${userId}&enableUserData=true`);
+    return new Map((res?.Items ?? []).filter((i) => i.UserData).map((i) => [i.Id, i.UserData]));
+  }
+
+  /**
+   * Put the current position back on items that still show an older one (see userDataOf), so that
+   * Resume in Jellyfin starts at the right place. Call it regularly: a position is only looked at
+   * once it has stopped moving, and only once. Returns how many were put right.
+   */
+  async repairUserData(ids) {
+    if (!ids.length) return 0;
+    this.positions ??= new Map(); // "user:item" -> { at, checked }
+    let repaired = 0;
+    for (const u of await this.users()) {
+      const current = await this.userDataOf(u.Id, ids).catch(() => new Map());
+      for (const [id, d] of current) {
+        const at = `${d.PlaybackPositionTicks ?? 0}:${!!d.Played}`;
+        const key = `${u.Id}:${id}`;
+        const last = this.positions.get(key);
+        if (last?.at !== at) { this.positions.set(key, { at, checked: at === '0:false' }); continue; }
+        if (last.checked) continue;
+        const shown = await this.call(`/UserItems/${id}/UserData?userId=${u.Id}`).catch(() => null);
+        if (!shown) continue;
+        if (`${shown.PlaybackPositionTicks ?? 0}:${!!shown.Played}` !== at) {
+          await this.writeUserData(u.Id, id, d);
+          repaired++;
+        }
+        last.checked = true;
+      }
+    }
+    return repaired;
+  }
+
+  async writeUserData(userId, id, d) {
+    await this.call(`/UserItems/${id}/UserData?userId=${userId}`, {
+      method: 'POST',
+      body: { PlaybackPositionTicks: d.PlaybackPositionTicks, Played: d.Played, LastPlayedDate: d.LastPlayedDate, PlayCount: d.PlayCount },
+    });
+  }
+
   /** Copy resume position / played state for every user from one item to another. */
   async copyUserData(fromId, toId) {
     let copied = 0;
     for (const u of await this.users()) {
-      const d = await this.call(`/UserItems/${fromId}/UserData?userId=${u.Id}`).catch(() => null);
+      const d = (await this.userDataOf(u.Id, [fromId]).catch(() => null))?.get(fromId);
       if (!d || (!d.PlaybackPositionTicks && !d.Played)) continue;
-      await this.call(`/UserItems/${toId}/UserData?userId=${u.Id}`, {
-        method: 'POST',
-        body: { PlaybackPositionTicks: d.PlaybackPositionTicks, Played: d.Played, LastPlayedDate: d.LastPlayedDate, PlayCount: d.PlayCount },
-      });
+      await this.writeUserData(u.Id, toId, d);
       copied++;
     }
     return copied;

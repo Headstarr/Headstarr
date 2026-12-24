@@ -202,6 +202,7 @@ export class Engine {
       for (const h of [...this.speed.samples.keys()]) if (!seen.has(h)) { this.speed.forget(h); this.pieceSizes.delete(h); this.pieceCache.delete(h); }
     }
     await this.finalize();
+    await this.repairPositions();
     await this.updateLibraryName();
     this.status = status;
     this.lastTick = new Date();
@@ -352,6 +353,7 @@ export class Engine {
           const item = await this.placeholderItem(e).catch(() => null);
           if (item) {
             e.seenInJellyfin = new Date().toISOString();
+            e.itemId = item.Id;
             await this.save();
             // Jellyfin's first pass over a new folder can miss the .nfo; re-read it once.
             if (e.media.kind === 'episode' && singleLibrary(this.cfg)) await this.jf.refreshItem(item.Id, { replaceMetadata: true }).catch(() => {});
@@ -421,6 +423,17 @@ export class Engine {
       }
     }
     for (const [k, r] of this.retired) if (r.until < Date.now()) this.retired.delete(k);
+  }
+
+  /** Keep the watch positions Jellyfin shows for early entries right (see JellyfinClient.repairUserData). */
+  async repairPositions() {
+    const ids = Object.values(this.state.entries).map((e) => e.itemId).filter(Boolean);
+    try {
+      const n = await this.jf.repairUserData?.(ids);
+      if (n) log.info(`${this.server} showed an old watch position for an early entry; put the current one back (${n})`);
+    } catch (err) {
+      log.debug(`could not check watch positions: ${err.message}`);
+    }
   }
 
   async retire(e, path) {
