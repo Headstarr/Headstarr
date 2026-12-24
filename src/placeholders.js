@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { mkdir, writeFile, rm, readdir } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 
 /** A random secret for this install; kept in the state file. */
 export const newSecret = () => randomBytes(32).toString('hex');
@@ -62,6 +62,35 @@ export function placeholderPath(cfg, media, fileName) {
   if (singleLibrary(cfg)) return join(root, `${t} - ${code}`, `${t} - ${code}.strm`);
   const folder = `${t}${s.year ? ` (${s.year})` : ''}${s.tvdbId ? ` [tvdbid${idSep(cfg)}${s.tvdbId}]` : ''}`;
   return join(root, folder, `Season ${pad(eps[0].season)}`, `${t} - ${code}.strm`);
+}
+
+/**
+ * Plex does not play .strm files. For Plex an early entry is a file on a virtual drive that
+ * Headstarr serves, and nothing is written to disk.
+ */
+export const onDrive = (cfg) => cfg.jellyfin?.type === 'plex';
+
+export const DRIVE_DIRS = { movie: 'Movies', episode: 'TV' };
+
+/** Where a file is on that drive, with forward slashes. Named the way Plex documents it. */
+export function drivePath(media, fileName) {
+  const ext = extname(fileName).toLowerCase();
+  if (media.kind === 'movie') {
+    const t = `${safeName(media.title)}${media.year ? ` (${media.year})` : ''}`;
+    const version = /2160|4k|uhd/i.test(media.quality ?? '') ? ' - 2160p' : '';
+    return `${DRIVE_DIRS.movie}/${t}${media.tmdbId ? ` {tmdb-${media.tmdbId}}` : ''}/${t}${version}${ext}`;
+  }
+  const { series: s, fileEpisodes: eps } = media;
+  if (!eps?.length) return null;
+  const t = safeName(s.title);
+  const folder = `${t}${s.year ? ` (${s.year})` : ''}${s.tvdbId ? ` {tvdb-${s.tvdbId}}` : ''}`;
+  return `${DRIVE_DIRS.episode}/${folder}/Season ${pad(eps[0].season)}/${t} - ${episodeCode(eps)}${ext}`;
+}
+
+/** A place on the drive as Plex sees it; `drive` is where the drive is mounted, e.g. "H:\\" or "/mnt/headstarr". */
+export function driveJoin(drive, path) {
+  const sep = /^[a-z]:|\\/i.test(drive) ? '\\' : '/';
+  return `${drive.replace(/[\\/]+$/, '')}${sep}${path.split('/').join(sep)}`;
 }
 
 const xml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));

@@ -35,8 +35,10 @@ const CHUNK = 1024 * 1024;
  * lookup(token) must return null or:
  *   { name, size, path(): Promise<string|null>, waitFor(start, len, signal): Promise<void> }
  * status: { mode: 'on' | 'localhost' | 'off', password } for the status page at "/".
+ * drive: { token, lookup(path) } serves plain folder pages at /drive/<token>/ that rclone can mount
+ * (for Plex, which needs files). lookup returns { dir: [names] }, { file: entry } or null.
  */
-export function createRelay({ lookup, renderStatus, status = {} }) {
+export function createRelay({ lookup, renderStatus, status = {}, drive = null }) {
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
@@ -49,6 +51,7 @@ export function createRelay({ lookup, renderStatus, status = {} }) {
         if (denied) return send(res, denied[0], denied[1], 'text/plain', false, denied[2]);
         return send(res, 200, await renderStatus(), 'text/html; charset=utf-8', false);
       }
+      if (drive && url.pathname.startsWith('/drive/')) return await serveDrive(req, res, url.pathname, drive);
       const m = url.pathname.match(/^\/s\/([a-f0-9]{16,64})(?:\/.*)?$/);
       if (!m || !['GET', 'HEAD'].includes(req.method)) return send(res, 404, 'not found', 'text/plain');
       const entry = await lookup(m[1]);
@@ -70,6 +73,22 @@ export function createRelay({ lookup, renderStatus, status = {} }) {
 function send(res, status, body, type, cors = true, extra = {}) {
   res.writeHead(status, { 'Content-Type': type, ...(cors ? { 'Access-Control-Allow-Origin': '*' } : {}), ...extra });
   res.end(body);
+}
+
+const digest = (s) => createHash('sha256').update(s).digest();
+const html = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** Folder pages (links only, folders end in "/") and the files in them. */
+async function serveDrive(req, res, pathname, drive) {
+  const m = /^\/drive\/([^/]+)\/(.*)$/.exec(pathname);
+  if (!m || !['GET', 'HEAD'].includes(req.method) || !timingSafeEqual(digest(m[1]), digest(drive.token))) return send(res, 404, 'not found', 'text/plain', false);
+  let path;
+  try { path = decodeURIComponent(m[2]); } catch { return send(res, 400, 'bad address', 'text/plain', false); }
+  const found = await drive.lookup(path);
+  if (!found) return send(res, 404, 'not found', 'text/plain', false);
+  if (found.file) return serveFile(req, res, found.file);
+  const links = found.dir.map((n) => `<li><a href="./${encodeURIComponent(n.replace(/\/$/, ''))}${n.endsWith('/') ? '/' : ''}">${html(n)}</a></li>`);
+  return send(res, 200, `<!doctype html><meta charset="utf-8"><title>Headstarr</title><ul>${links.join('')}</ul>`, 'text/html; charset=utf-8', false, { 'Cache-Control': 'no-store' });
 }
 
 export function parseRange(header, size) {
@@ -106,8 +125,14 @@ async function serveFile(req, res, entry) {
   headers['Content-Length'] = String(length);
   if (range.partial) headers['Content-Range'] = `bytes ${range.start}-${range.end}/${size}`;
 
+  if (entry.modified) headers['Last-Modified'] = new Date(entry.modified).toUTCString();
+
+  // On a drive, one read that waits can block the whole file for every program (seen on Windows),
+  // so a jump far past the download is refused at once instead of left waiting.
+  if (req.method === 'GET' && await entry.tooFar?.(range.start)) return send(res, 503, 'not downloaded yet', 'text/plain');
+
   const path = await entry.path();
-  if (!path) return send(res, 503, 'file not on disk yet', 'text/plain');
+  if (!path && !(entry.tooFar && req.method === 'HEAD')) return send(res, 503, 'file not on disk yet', 'text/plain');
 
   res.writeHead(range.partial ? 206 : 200, headers);
   if (req.method === 'HEAD') return res.end();

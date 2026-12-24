@@ -62,7 +62,7 @@ reachable, normally your home network.
     pieces in order instead of the rarest first.
 - Radarr and/or Sonarr (v3 API). Tested with Radarr 7 and Sonarr 4.
 - Jellyfin. Tested with 12.4; older versions that have the same API (10.9+) should work but are untested.
-  Emby can be used instead, as an experiment; see **Emby** below.
+  Emby or Plex can be used instead, as an experiment; see **Emby** and **Plex** below.
 
 ## Setup
 
@@ -167,6 +167,56 @@ these differences:
 Worth checking when you try it: the *Downloading* library appears, a film plays and buffers when it
 catches up with the download, and your place is kept after the import.
 
+## Plex (experimental)
+
+Plex does not play `.strm` files, so for Plex Headstarr offers the early entries as normal files on a
+read-only virtual drive, mounted with [rclone](https://rclone.org). More setup, and rougher than
+Jellyfin:
+
+- **Press play and watch works. Do not skip ahead past the downloaded part.** Plex then shows an
+  error or a dead player, and *Resume* fails because Plex saved the spot you skipped to: close the
+  player and choose *Start from the beginning*. Skipping close to the end can mark the title as
+  watched. Skips of a few seconds past the download just wait.
+- If the download stalls for minutes, playback can freeze; close the player and press Resume.
+
+The idea was tried on Windows with Plex 1.43 in the web player. TV and phone apps, Linux and macOS
+are untried. If you try it, please [open an issue](https://github.com/Headstarr/Headstarr/issues)
+and say how it went, also when it simply works.
+
+1. Install [rclone](https://rclone.org/downloads/), and on Windows also [WinFsp](https://winfsp.dev).
+2. In the config, replace the `jellyfin` and `placeholders` blocks with a `plex` one:
+
+   ```json
+   "plex": {
+     "url": "http://127.0.0.1:32400",
+     "token": "CHANGE-ME",
+     "drive": "H:\\",
+     "libraryName": "Downloading"
+   }
+   ```
+
+   `drive` is where you will mount the drive, as Plex sees it (`"/mnt/headstarr"` on Linux). `token` is
+   the server owner's [Plex token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/).
+   Keep it as private as a password. A token copied from the web app can stop working later.
+3. Start Headstarr. It logs an *address for rclone*. Mount it with exactly these options, under the
+   same account that runs Plex:
+
+   ```sh
+   rclone mount :http: H: --http-url http://192.168.1.10:8097/drive/SECRET/ --read-only --vfs-cache-mode off --dir-cache-time 5s --timeout 1h --buffer-size 0 --low-level-retries 1
+   ```
+
+   On Linux, mount to an empty folder instead of `H:`, and add `--allow-other` if Plex runs as another
+   user. Keep rclone running: early entries only exist while it does.
+4. Headstarr creates the libraries *Downloading Movies* and *Downloading TV* once the drive is there
+   (it tries again every 5 minutes; restart it to try at once). It turns off what makes Plex read
+   whole files in them. If you make them yourself, use the folders `Movies` and `TV` on the drive, in
+   libraries of their own, and turn off preview thumbnails and intro, credits and ad detection. In
+   Plex's server settings, set chapter thumbnails and loudness analysis to *never*, and leave *Empty
+   trash automatically after every scan* on.
+
+When a download has been imported, its early entry stays until nobody is watching it any more. Your
+watch position carries over; for titles Plex does not recognise, only the server owner's does.
+
 ## Security
 
 - Run it on your home network only. Playback links contain a token derived from a secret created
@@ -176,6 +226,8 @@ catches up with the download, and your place is kept after the import.
   `"localhost"` (this machine only; inside Docker that means only from within the container) or
   `"off"`; `server.statusPassword` adds a password prompt (any user name). Playback links never
   need the password, because players cannot type one.
+- The drive address for Plex contains a secret from the same file and is written to the log. Anyone who
+  has it can list and play what is downloading.
 - The config file holds your qBittorrent password and API keys: keep it readable only by the user
   Headstarr runs as.
 - Report security problems privately (see `SECURITY.md`).

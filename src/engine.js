@@ -3,7 +3,7 @@ import { basename, dirname, extname } from 'node:path';
 import { log } from './log.js';
 import { renderStatusPage } from './ui.js';
 import { contiguousPrefix, hasRange, readiness, SpeedTracker, tailReady } from './planner.js';
-import { newSecret, placeholderPath, placeholderRootFor, relayUrl, removePlaceholder, singleLibrary, tokenFor, writeEpisodeExtras, writePlaceholder } from './placeholders.js';
+import { DRIVE_DIRS, driveJoin, drivePath, newSecret, onDrive, placeholderPath, placeholderRootFor, relayUrl, removePlaceholder, singleLibrary, tokenFor, writeEpisodeExtras, writePlaceholder } from './placeholders.js';
 
 const sleep = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) return reject(new Error('aborted'));
@@ -14,6 +14,10 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
 const RETIRED_KEEP_MS = 6 * 3600 * 1000;      // keep serving a finished placeholder this long
 const FINALIZE_GRACE_MS = 30 * 60 * 1000;      // wait this long for Jellyfin to show the real item
 const MAX_WAIT_MS = 15 * 60 * 1000;            // give up on a stalled read after this long
+// On a drive (Plex), a read this far past the download is refused; closer ones wait.
+const SKIP_WAIT_BYTES = 32 * 1048576;
+const SKIP_WAIT_SECONDS = 30;
+const LIBRARY_RETRY_MS = 5 * 60 * 1000;
 
 export class Engine {
   constructor(cfg, { dl, arrs, jellyfin }) {
@@ -22,6 +26,7 @@ export class Engine {
     this.arrs = arrs;
     this.jf = jellyfin;
     this.server = jellyfin?.serverName ?? 'Jellyfin';
+    this.drive = onDrive(cfg);
     this.speed = new SpeedTracker(cfg.policy.speedWindowSeconds);
     this.state = { entries: {}, earlyImported: {} };
     this.retired = new Map();       // token -> { name, size, path, until }
@@ -41,6 +46,8 @@ export class Engine {
       this.state.earlyImported ??= {};
       log.info(`state: ${Object.keys(this.state.entries).length} active placeholder(s)`);
     } catch { /* first run */ }
+    // After a switch to or from Plex, early entries of the other kind cannot be shown any more.
+    for (const e of Object.values(this.state.entries)) if (!!e.drivePath !== this.drive) delete this.state.entries[e.token];
     if (!this.state.secret) {
       this.state.secret = newSecret();
       await this.save();
@@ -77,10 +84,11 @@ export class Engine {
     if (!e) {
       const r = this.retired.get(token);
       if (!r || r.until < Date.now()) return null;
-      return { name: r.name, size: r.size, path: async () => r.path, waitFor: async () => {} };
+      return { name: r.name, size: r.size, modified: r.drivePath && r.modified, path: async () => r.path, waitFor: async () => {} };
     }
     const file = { offset: e.offset, size: e.size };
     return {
+      ...(e.drivePath ? { modified: e.createdAt, tooFar: (start) => this.tooFar(e, start) } : {}),
       name: e.fileName,
       size: e.size,
       path: async () => {
@@ -101,8 +109,62 @@ export class Engine {
     };
   }
 
+  /** Is this position of the file too far past the download to wait for? */
+  async tooFar(e, start) {
+    if (this.torrents.get(e.hash)?.complete) return false;
+    const file = { offset: e.offset, size: e.size };
+    const states = await this.pieces(e.hash);
+    if (hasRange(file, e.pieceSize, states, start, 1)) return false;
+    const wait = Math.max(SKIP_WAIT_BYTES, e.runtimeSec ? (e.size / e.runtimeSec) * SKIP_WAIT_SECONDS : 0);
+    return start - contiguousPrefix(file, e.pieceSize, states) > wait;
+  }
+
+  // ---------- the drive (Plex) ----------
+  /** The secret part of the drive's address. */
+  get driveToken() {
+    return tokenFor('drive', 0, this.state.secret);
+  }
+
+  /** What is at `path` on the drive ('' is the top; folders end in '/'): { dir }, { file } or null. */
+  async driveLookup(path) {
+    const active = Object.values(this.state.entries).filter((e) => e.drivePath);
+    if (path && !path.endsWith('/')) {
+      // A finished file is no longer listed, but whoever is still reading it may go on.
+      const token = active.find((e) => e.drivePath === path)?.token ?? [...this.retired].find(([, r]) => r.drivePath === path)?.[0];
+      const file = token && await this.lookup(token);
+      return file ? { file } : null;
+    }
+    const names = new Set(path ? [] : Object.values(DRIVE_DIRS).map((d) => `${d}/`));
+    for (const e of active) {
+      if (!e.drivePath.startsWith(path)) continue;
+      const [name, ...rest] = e.drivePath.slice(path.length).split('/');
+      names.add(rest.length ? `${name}/` : name);
+    }
+    if (!names.size && !Object.values(DRIVE_DIRS).includes(path.slice(0, -1))) return null;
+    return { dir: [...names] };
+  }
+
+  /** Make the Plex libraries for the drive when they are missing (needs the drive to be mounted). */
+  async ensureDriveLibraries() {
+    if (!this.drive || !this.cfg.jellyfin.libraryName || Date.now() < (this.librariesNextTry ?? 0)) return;
+    for (const [type, kind, plexKind, label] of [['radarr', 'movie', 'movie', 'Movies'], ['sonarr', 'episode', 'show', 'TV']]) {
+      if (!this.arrs.some((a) => a.type === type)) continue;
+      const dir = placeholderRootFor(this.cfg, kind);
+      try {
+        if (await this.jf.libraryFor(dir)) continue;
+        const name = `${this.cfg.jellyfin.libraryName} ${label}`;
+        await this.jf.createLibrary(dir, name, plexKind);
+        log.info(`created ${this.server} library "${name}" for ${dir}`);
+      } catch (err) {
+        log.warn(`could not set up the ${this.server} library for ${dir}; is the drive mounted where ${this.server} can see it?`, err);
+      }
+    }
+    this.librariesNextTry = Date.now() + LIBRARY_RETRY_MS;
+  }
+
   // ---------- main loop ----------
   async tick() {
+    await this.ensureDriveLibraries();
     const status = [];
     const seen = new Map();
     let complete = true; // only trust "torrent is gone" if every category was read
@@ -241,13 +303,15 @@ export class Engine {
         continue;
       }
 
-      const phPath = placeholderPath(this.cfg, fileMedia, f.name);
+      const onDrivePath = this.drive ? drivePath(fileMedia, f.name) : null;
+      const phPath = onDrivePath ? driveJoin(this.cfg.jellyfin.drive, onDrivePath) : placeholderPath(this.cfg, fileMedia, f.name);
       if (!phPath) { row.files.push({ name: label, note: 'no placeholder location configured' }); continue; }
       if (fileMedia.kind === 'episode' && singleLibrary(this.cfg)) await writeEpisodeExtras(phPath, fileMedia);
-      await writePlaceholder(phPath, relayUrl(this.cfg, token, f.name));
+      if (!this.drive) await writePlaceholder(phPath, relayUrl(this.cfg, token, f.name));
       this.state.entries[token] = {
         token, hash: t.hash, fileIndex: f.index, fileName: f.name, size: f.size, offset: f.offset, pieceSize,
         arr: arr.name, media: fileMedia, placeholder: phPath, createdAt: new Date().toISOString(),
+        ...(this.drive ? { drivePath: onDrivePath, runtimeSec: runtimeMin * 60 } : {}),
       };
       await this.save();
       log.info(`playable early: ${title} ${media.kind === 'episode' ? label : ''} (${decision.reason})`);
@@ -319,16 +383,21 @@ export class Engine {
           continue;
         }
         const rootDir = this.placeholderRoot(e);
-        const real = e.media.kind === 'movie'
-          ? (await this.jf.movieByTmdb(e.media.tmdbId, rootDir))[0]
-          : await this.jf.episodeByTvdb(e.media.series.tvdbId, e.media.fileEpisodes[0].season, e.media.fileEpisodes[0].episode, rootDir);
         e.importedAt ??= new Date().toISOString();
+        const ph = await this.placeholderItem(e).catch(() => null);
+        // Downloads finish before the viewer does. In Plex the entry being watched is a library item
+        // with a file of its own, so leave both alone until they are done.
+        if (ph && await this.jf.isPlaying?.(ph.Id).catch(() => false)) {
+          if (!e.held) log.info(`imported, but someone is watching ${basename(e.placeholder)}; keeping the early entry until they stop`);
+          e.held = true;
+          continue;
+        }
+        const real = e.media.kind === 'movie'
+          ? (await this.jf.movieByTmdb(e.media.tmdbId, rootDir, ph))[0]
+          : await this.jf.episodeByTvdb(e.media.series.tvdbId, e.media.fileEpisodes[0].season, e.media.fileEpisodes[0].episode, rootDir, ph);
         if (!real && Date.now() - Date.parse(e.importedAt) < FINALIZE_GRACE_MS) continue; // wait for Jellyfin to scan
         let copied = 0;
-        if (real) {
-          const ph = await this.placeholderItem(e).catch(() => null);
-          if (ph) copied = await this.jf.copyUserData(ph.Id, real.Id);
-        }
+        if (real && ph) copied = await this.jf.copyUserData(ph.Id, real.Id);
         log.info(`finished: ${basename(e.placeholder)} -> library${real ? '' : ` (real item not found in ${this.server})`}; progress copied for ${copied} user(s)`);
         const t = this.torrents.get(e.hash);
         await this.retire(e, t ? await this.dl.filePath(t, { name: e.fileName }) : null);
@@ -340,9 +409,9 @@ export class Engine {
   }
 
   async retire(e, path) {
-    if (path) this.retired.set(e.token, { name: e.fileName, size: e.size, path, until: Date.now() + RETIRED_KEEP_MS });
+    if (path) this.retired.set(e.token, { name: e.fileName, size: e.size, path, drivePath: e.drivePath, modified: e.createdAt, until: Date.now() + RETIRED_KEEP_MS });
     const root = this.placeholderRoot(e);
-    await removePlaceholder(e.placeholder, root);
+    if (!e.drivePath) await removePlaceholder(e.placeholder, root);
     delete this.state.entries[e.token];
     await this.save();
     // Jellyfin tends to ignore 'Deleted' notifications; rescanning the (small) placeholder library is reliable.

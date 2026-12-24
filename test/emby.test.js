@@ -103,7 +103,7 @@ test('an "emby" block takes the place of the "jellyfin" one', () => {
   assert.equal(cfg.jellyfin.apiKey, KEY);
   assert.equal(cfg.jellyfin.notifyScan, true, 'defaults still apply');
   assert.equal(cfg.jellyfin.showCountInName, false);
-  assert.throws(() => withMediaServer(rawConfig({ jellyfin: { apiKey: 'j' } })), /not both/);
+  assert.throws(() => withMediaServer(rawConfig({ jellyfin: { apiKey: 'j' } })), /only one of/);
   assert.throws(() => validate(withMediaServer(rawConfig({ emby: { url: 'http://e' } }))), /emby\.apiKey is required/);
   assert.equal(withMediaServer({}).jellyfin.type, 'jellyfin');
 });

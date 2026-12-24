@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { checkMappings } from './paths.js';
+import { DRIVE_DIRS, driveJoin } from './placeholders.js';
 
 const DEFAULTS = {
   logLevel: 'info',
@@ -26,6 +27,8 @@ const DEFAULTS = {
   // pathMappings: [{ from: <Headstarr path>, to: <same folder as Jellyfin sees it> }]
   jellyfin: { type: 'jellyfin', url: 'http://127.0.0.1:8096', apiKey: '', notifyScan: true, libraryName: '', showCountInName: true, pathMappings: [] },
   // Emby instead of Jellyfin (experimental): use an "emby" block with the same settings.
+  // Plex (experimental): use a "plex" block: { url, token, drive, libraryName }. `drive` is where
+  // the rclone drive is mounted, as Plex sees it. Plex needs no placeholders block.
   // dir: one folder for everything (one Jellyfin *movies* library). Or moviesDir + tvDir for two libraries.
   placeholders: { dir: '', moviesDir: '', tvDir: '' },
   policy: {
@@ -66,15 +69,26 @@ export function legacyName(file) {
 
 /**
  * The media server's settings always end up in cfg.jellyfin, with `type` saying which one it is.
- * An "emby" block takes the place of the "jellyfin" one.
+ * An "emby" or "plex" block takes the place of the "jellyfin" one.
  */
 export function withMediaServer(raw) {
-  const { emby, ...rest } = raw;
+  const { emby, plex, ...rest } = raw;
+  if ([rest.jellyfin, emby, plex].filter(Boolean).length > 1) throw new Error('Invalid config:\n  - use only one of "jellyfin", "emby" and "plex"');
+  if (plex) return withPlex(plex, rest);
   if (!emby) return merge(DEFAULTS, rest);
-  if (rest.jellyfin) throw new Error('Invalid config:\n  - use either "jellyfin" or "emby", not both');
   const cfg = merge(DEFAULTS, { ...rest, jellyfin: emby });
   cfg.jellyfin.type = 'emby';
   cfg.jellyfin.showCountInName = false; // Jellyfin only
+  return cfg;
+}
+
+function withPlex({ url, token, drive, libraryName }, rest) {
+  const cfg = merge(DEFAULTS, { ...rest, jellyfin: { url: url ?? 'http://127.0.0.1:32400', apiKey: token ?? '', libraryName: libraryName ?? 'Downloading' } });
+  Object.assign(cfg.jellyfin, { type: 'plex', drive: drive ?? '', showCountInName: false });
+  // Early entries live on the drive, in a folder per kind; nothing is written to a placeholder folder.
+  cfg.placeholders = cfg.jellyfin.drive
+    ? { dir: '', moviesDir: driveJoin(cfg.jellyfin.drive, DRIVE_DIRS.movie), tvDir: driveJoin(cfg.jellyfin.drive, DRIVE_DIRS.episode) }
+    : { dir: '', moviesDir: '', tvDir: '' };
   return cfg;
 }
 
@@ -98,9 +112,11 @@ export function validate(cfg) {
   const errs = [];
   if (cfg.downloadClient.type !== 'qbittorrent') errs.push(`downloadClient.type "${cfg.downloadClient.type}" is not supported yet (qbittorrent only)`);
   const media = cfg.jellyfin.type;
-  if (!['jellyfin', 'emby'].includes(media)) errs.push(`jellyfin.type "${media}" is not supported (for Emby, use an "emby" block)`);
-  if (!cfg.jellyfin.apiKey) errs.push(`${media}.apiKey is required`);
-  if (!cfg.placeholders.dir && !cfg.placeholders.moviesDir && !cfg.placeholders.tvDir) errs.push('set placeholders.dir (one library) or placeholders.moviesDir and/or tvDir');
+  if (!['jellyfin', 'emby', 'plex'].includes(media)) errs.push(`jellyfin.type "${media}" is not supported (for Emby or Plex, use an "emby" or "plex" block)`);
+  if (!cfg.jellyfin.apiKey) errs.push(`${media}.${media === 'plex' ? 'token' : 'apiKey'} is required`);
+  if (media === 'plex') {
+    if (!/^([a-z]:|[\\/])/i.test(cfg.jellyfin.drive ?? '')) errs.push('plex.drive is required: where the rclone drive is mounted, as Plex sees it, e.g. "H:\\\\" or "/mnt/headstarr"');
+  } else if (!cfg.placeholders.dir && !cfg.placeholders.moviesDir && !cfg.placeholders.tvDir) errs.push('set placeholders.dir (one library) or placeholders.moviesDir and/or tvDir');
   if (!Array.isArray(cfg.arrs) || cfg.arrs.length === 0) errs.push('arrs: add at least one Radarr or Sonarr instance');
   for (const a of cfg.arrs ?? []) {
     if (!['radarr', 'sonarr'].includes(a.type)) errs.push(`arrs: unknown type "${a.type}"`);
